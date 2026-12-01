@@ -117,6 +117,10 @@ target_link_libraries(ZeldaUnified PRIVATE
   "-framework CoreVideo"
   "-framework GameController"
   "-framework CoreHaptics"
+  # SDL2's static library pulls these in: Bluetooth HID gamepads
+  # (CoreBluetooth) and the UIKit OpenGL ES view (OpenGLES).
+  "-framework CoreBluetooth"
+  "-framework OpenGLES"
 )
 set_target_properties(ZeldaUnified PROPERTIES
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/apps/launcher/Info.plist
