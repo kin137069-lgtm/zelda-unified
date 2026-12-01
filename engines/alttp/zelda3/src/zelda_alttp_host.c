@@ -188,14 +188,20 @@ static void SDLCALL AudioCallback(void *userdata, Uint8 *stream, int len) {
 }
 
 static int StartAudio() {
+  // The mutex is created first, unconditionally, so it is always valid:
+  // the frame step and the APU lock use it whether audio is enabled,
+  // opened, or silent.
+  g_audio_mutex = SDL_CreateMutex();
+  if (!g_audio_mutex) {
+    fprintf(stderr, "Failed to create audio mutex\n");
+    return 1;
+  }
   if (!g_config.enable_audio)
     return 0;
   if (SDL_Init(SDL_INIT_AUDIO) != 0) {
     fprintf(stderr, "Failed to init SDL audio: %s\n", SDL_GetError());
     return 1;
   }
-  g_audio_mutex = SDL_CreateMutex();
-  if (!g_audio_mutex) Die("No mutex");
 
   SDL_AudioSpec want = { 0 }, have;
   want.freq = g_config.audio_freq;
@@ -262,10 +268,12 @@ int zelda_alttp_start(const char *data_dir, char *errbuf, size_t errbuf_size) {
   ZeldaEnableMsu(g_config.enable_msu);
   ZeldaSetLanguage(g_config.language);
 
-  if (StartAudio() != 0) {
-    snprintf(errbuf, errbuf_size, "Could not open audio.");
-    return 1;
-  }
+  // Audio is never a launch blocker: if SDL cannot open a device on
+  // this phone (seen on device: the open fails when the app never
+  // activated an audio session), the game starts silent instead of
+  // failing with "Could not open audio."
+  if (StartAudio() != 0)
+    fprintf(stderr, "ZeldaUnified: audio unavailable, starting silent\n");
 
   ZeldaReadSram();
   g_started = true;

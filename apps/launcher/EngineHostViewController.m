@@ -8,6 +8,7 @@
 #import "EngineHostViewController.h"
 #import "ZELDAPadOverlay.h"
 #import "zelda_alttp_host.h"
+#import <AVFoundation/AVFoundation.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <simd/simd.h>
@@ -235,6 +236,19 @@ static NSString *const kMetalShaderSource =
             [fm copyItemAtPath:bundled toPath:iniPath error:nil];
     }
     char errbuf[256] = {0};
+    // SDL's iOS audio driver cannot open a device until the app has an
+    // active audio session; UIKit never activates one for us, and on a
+    // real device the open fails ("Could not open audio."). Set the
+    // session up first — game playback, activated on the main thread.
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    NSError *sessionError = nil;
+    [session setCategory:AVAudioSessionCategoryPlayback error:&sessionError];
+    if (sessionError != nil)
+        NSLog(@"ZeldaUnified: could not set audio category: %@", sessionError);
+    sessionError = nil;
+    [session setActive:YES error:&sessionError];
+    if (sessionError != nil)
+        NSLog(@"ZeldaUnified: could not activate audio session: %@", sessionError);
     if (zelda_alttp_start(dataDir.UTF8String, errbuf, sizeof(errbuf)) != 0) {
         [self showFatalError:[NSString stringWithFormat:@"Could not start the game: %s", errbuf]];
         return;
