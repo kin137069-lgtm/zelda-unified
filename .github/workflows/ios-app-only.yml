@@ -56,24 +56,24 @@ jobs:
           APP_PATH=$(find build/ios/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -n 1)
           echo "App: $APP_PATH"
           ls -lh "$APP_PATH"
-          rm -rf Payload ZeldaUnified-v0.1.0-app-only.ipa
+          rm -rf Payload ZeldaUnified-v0.1.1-app-only.ipa
           mkdir Payload
           cp -R "$APP_PATH" Payload/
-          ditto -c -k --sequesterRsrc --keepParent Payload ZeldaUnified-v0.1.0-app-only.ipa
-          ls -lh ZeldaUnified-v0.1.0-app-only.ipa
+          ditto -c -k --sequesterRsrc --keepParent Payload ZeldaUnified-v0.1.1-app-only.ipa
+          ls -lh ZeldaUnified-v0.1.1-app-only.ipa
       - name: Check the IPA
         run: |
           set -e
-          ls -lh ZeldaUnified-v0.1.0-app-only.ipa
-          unzip -l ZeldaUnified-v0.1.0-app-only.ipa | head -30
+          ls -lh ZeldaUnified-v0.1.1-app-only.ipa
+          unzip -l ZeldaUnified-v0.1.1-app-only.ipa | head -30
           # No game data anywhere in the IPA.
-          if unzip -l ZeldaUnified-v0.1.0-app-only.ipa | grep -qiE "zelda3_assets|zelda3\.sfc|\.sfc|\.nes|\.gbc|\.gba|\.sav|sram\.dat"; then
+          if unzip -l ZeldaUnified-v0.1.1-app-only.ipa | grep -qiE "zelda3_assets|zelda3\.sfc|\.sfc|\.nes|\.gbc|\.gba|\.sav|sram\.dat"; then
             echo "ERROR: app-only IPA contains game data" >&2
             exit 1
           fi
           echo "OK: no game data in the IPA"
           # Unsigned: no _CodeSignature.
-          rm -rf /tmp/zu-check && mkdir -p /tmp/zu-check && unzip -q ZeldaUnified-v0.1.0-app-only.ipa -d /tmp/zu-check
+          rm -rf /tmp/zu-check && mkdir -p /tmp/zu-check && unzip -q ZeldaUnified-v0.1.1-app-only.ipa -d /tmp/zu-check
           APP=$(find /tmp/zu-check/Payload -maxdepth 1 -name "*.app" -type d | head -n 1)
           if [ -e "$APP/_CodeSignature" ]; then
             echo "ERROR: IPA is signed" >&2
@@ -101,5 +101,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: zelda-unified-app-only
-          path: ZeldaUnified-v0.1.0-app-only.ipa
+          path: ZeldaUnified-v0.1.1-app-only.ipa
           retention-days: 5

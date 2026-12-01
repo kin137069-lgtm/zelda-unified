@@ -39,8 +39,16 @@ typedef NS_ENUM(NSInteger, ZELDAGameStatus) {
 // Human-readable status line for the picker card.
 - (NSString *)statusText;
 
-// Full path of the imported data file, when present.
+// Full path of the data file in use: the imported one when present,
+// else the bundled one (merged IPA) when the app ships one.
 - (nullable NSString *)dataFilePath;
+
+// Full path of the imported data file (Documents), when one was imported.
+- (nullable NSString *)importedDataFilePath;
+
+// Full path of the bundled data file (inside the .app), when the app
+// ships one (merged IPA). Never present in the CI-built app-only IPA.
+- (nullable NSString *)bundledDataFilePath;
 
 @end
 

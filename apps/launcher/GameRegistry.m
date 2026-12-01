@@ -29,9 +29,24 @@
     return [paths[0] stringByAppendingPathComponent:self.gameId];
 }
 
-- (nullable NSString *)dataFilePath {
+- (nullable NSString *)importedDataFilePath {
     NSString *path = [[self dataDirectory] stringByAppendingPathComponent:self.dataFileName];
     return [[NSFileManager defaultManager] fileExistsAtPath:path] ? path : nil;
+}
+
+- (nullable NSString *)bundledDataFilePath {
+    NSString *name = [self.dataFileName stringByDeletingPathExtension];
+    NSString *ext = [self.dataFileName pathExtension];
+    return [[NSBundle mainBundle] pathForResource:name ofType:ext];
+}
+
+- (nullable NSString *)dataFilePath {
+    // Imported file always wins; the bundled copy is the fallback for
+    // the merged IPA, used only when nothing was imported yet.
+    NSString *imported = [self importedDataFilePath];
+    if (imported != nil)
+        return imported;
+    return [self bundledDataFilePath];
 }
 
 - (ZELDAGameStatus)status {

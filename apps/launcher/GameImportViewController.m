@@ -115,7 +115,9 @@
     BOOL ready = status == ZELDAGameStatusReady;
     _playButton.enabled = ready;
     _playButton.alpha = ready ? 1.0 : 0.4;
-    _removeButton.hidden = [self.game dataFilePath] == nil;
+    // Only an imported file can be removed — a bundled copy (merged
+    // IPA) lives in the read-only app bundle.
+    _removeButton.hidden = [self.game importedDataFilePath] == nil;
     if (ready) {
         _statusLabel.text = @"✓ Game file ready — tap Play.";
         _statusLabel.textColor = [UIColor systemGreenColor];
@@ -180,7 +182,7 @@
 }
 
 - (void)removeFile {
-    NSString *path = [self.game dataFilePath];
+    NSString *path = [self.game importedDataFilePath];
     if (path != nil)
         [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
     [self refreshStatus];

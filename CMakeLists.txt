@@ -16,7 +16,10 @@
 #
 # The build is ROM-free: no game data is downloaded, generated or
 # embedded anywhere. zelda3_assets.dat is imported by the user at
-# runtime (see apps/launcher/GameImportViewController.m).
+# runtime (see apps/launcher/GameImportViewController.m). The app also
+# accepts a bundled copy (GameRegistry.bundledDataFilePath): the merged
+# IPA is produced by placing zelda3_assets.dat in the built .app
+# bundle locally at packaging time — never in git, never in CI.
 
 cmake_minimum_required(VERSION 3.28)
 project(ZeldaUnified C CXX OBJC OBJCXX)

@@ -216,6 +216,17 @@ static NSString *const kMetalShaderSource =
     [fm createDirectoryAtPath:dataDir withIntermediateDirectories:YES attributes:nil error:&error];
     [fm createDirectoryAtPath:[dataDir stringByAppendingPathComponent:@"saves"]
         withIntermediateDirectories:YES attributes:nil error:&error];
+    // The engine reads zelda3_assets.dat from the data directory. When
+    // nothing was imported yet, seed it from the bundled copy (merged
+    // IPA) after validating it — the same validation the import screen
+    // applies. An imported file always wins: this only runs when the
+    // data directory has no file yet.
+    NSString *importedPath = [dataDir stringByAppendingPathComponent:self.game.dataFileName];
+    if (![fm fileExistsAtPath:importedPath]) {
+        NSString *bundled = [self.game bundledDataFilePath];
+        if (bundled != nil && zelda_alttp_validate_assets(bundled.UTF8String))
+            [fm copyItemAtPath:bundled toPath:importedPath error:nil];
+    }
     // The shipped 4:3-defaults config, copied in on first launch.
     NSString *iniPath = [dataDir stringByAppendingPathComponent:@"zelda3.ini"];
     if (![fm fileExistsAtPath:iniPath]) {
