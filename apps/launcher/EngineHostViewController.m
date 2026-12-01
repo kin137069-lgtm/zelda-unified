@@ -331,19 +331,25 @@ static NSString *const kMetalShaderSource =
     [sheet addAction:[UIAlertAction actionWithTitle:@"Edit Controls"
                                               style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction *action) {
-                                                [weakSelf->_overlay setMenuOpen:NO];
-                                                [weakSelf->_overlay setEditing:YES];
+                                                EngineHostViewController *strongSelf = weakSelf;
+                                                if (!strongSelf) return;
+                                                [strongSelf->_overlay setMenuOpen:NO];
+                                                [strongSelf->_overlay setEditing:YES];
                                             }]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Quit to Library"
                                               style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction *action) {
-                                                [weakSelf->_overlay setMenuOpen:NO];
-                                                [weakSelf.navigationController popViewControllerAnimated:YES];
+                                                EngineHostViewController *strongSelf = weakSelf;
+                                                if (!strongSelf) return;
+                                                [strongSelf->_overlay setMenuOpen:NO];
+                                                [strongSelf.navigationController popViewControllerAnimated:YES];
                                             }]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel"
                                               style:UIAlertActionStyleCancel
                                             handler:^(UIAlertAction *action) {
-                                                [weakSelf->_overlay setMenuOpen:NO];
+                                                EngineHostViewController *strongSelf = weakSelf;
+                                                if (!strongSelf) return;
+                                                [strongSelf->_overlay setMenuOpen:NO];
                                             }]];
     sheet.popoverPresentationController.sourceView = _overlay.menuButton;
     sheet.popoverPresentationController.sourceRect = _overlay.menuButton.bounds;
