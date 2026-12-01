@@ -97,6 +97,11 @@
     [self refreshStatus];
 }
 
+// Landscape only, like the rest of the app.
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+    return UIInterfaceOrientationMaskLandscape;
+}
+
 - (UILabel *)labelWithText:(NSString *)text font:(UIFont *)font {
     UILabel *label = [[UILabel alloc] initWithFrame:CGRectZero];
     label.text = text;

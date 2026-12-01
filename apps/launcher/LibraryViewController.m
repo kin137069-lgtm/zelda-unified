@@ -113,6 +113,11 @@ static NSString *const kCellReuseId = @"ZELDAGameCell";
     [self.view addSubview:_collectionView];
 }
 
+// Landscape only — the picker is a landscape grid.
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+    return UIInterfaceOrientationMaskLandscape;
+}
+
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [_collectionView reloadData];

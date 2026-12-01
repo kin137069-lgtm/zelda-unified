@@ -1,12 +1,15 @@
 // Zelda Unified — shared 2D touch overlay.
 //
-// A floating 8-way D-pad (default) + bubble buttons, with the look and
-// the layout editor adapted from the kwshd touch layer (cheemu21/
-// kid-with-sister-hd-ios-port, MPL-2.0) via our BlueWake fork
-// (kin137069-lgtm/bluewake, branch drag-look, BWGameOverlay.mm).
-// What does NOT transfer from BlueWake: the floating compass move stick
-// and the swipe camera — these are 2D games with no camera, so the move
-// control is a D-pad, not a stick.
+// A floating 8-way compass-rose move control (default) + bubble
+// buttons, with the look and the layout editor adapted from the kwshd
+// touch layer (cheemu21/kid-with-sister-hd-ios-port, MPL-2.0) via our
+// BlueWake fork (kin137069-lgtm/bluewake, branch drag-look,
+// BWGameOverlay.mm). The move control LOOKS like the Wind Waker
+// compass stick — a teal base (#22A6A0) with a lighter thumb (#4DB8AB)
+// and white N/E/S/W arrows — but it still drives 8-way digital D-pad
+// input: 2D games have no analogue stick, so the thumb's displacement
+// is converted to direction bits. What does NOT transfer from BlueWake
+// is the swipe camera — these are 2D games with no camera.
 //
 // D-pad: by default it FLOATS — it appears where the left thumb lands,
 // because the whole controls model is floating-first and it keeps the

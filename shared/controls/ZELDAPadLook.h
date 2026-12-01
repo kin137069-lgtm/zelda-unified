@@ -7,7 +7,10 @@
 // white wash while pressed. No artwork files are copied — the look is
 // recreated here in code. X/Y item slots add a dashed white ring.
 // Colours: A GREEN 3CB043, B RED D9362B, X/Y SKY 2F8FD8,
-// D-pad VIOLET 7E4FC9 with AMBER E9A925 titles, NAVY rim 1B2A4A.
+// L/R VIOLET 7E4FC9, NAVY rim 1B2A4A. The move control is the Wind
+// Waker compass rose: a TEAL 22A6A0 base with a lighter TEAL 4DB8AB
+// thumb and white N/E/S/W arrows; it still drives 8-way digital
+// D-pad input (2D games have no analogue stick).
 // See docs/LICENSES.md for the MPL-2.0 attribution.
 
 #import <UIKit/UIKit.h>
@@ -18,9 +21,11 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIColor *)colorGreen;   // A
 + (UIColor *)colorRed;     // B
 + (UIColor *)colorSky;     // X / Y
-+ (UIColor *)colorViolet;  // D-pad, L / R
-+ (UIColor *)colorAmber;   // D-pad titles
++ (UIColor *)colorViolet;  // L / R
++ (UIColor *)colorAmber;   // (kept for compatibility; the compass arrows are white)
 + (UIColor *)colorNavy;    // play-time rim
++ (UIColor *)colorTeal;    // compass-rose move stick base (#22A6A0)
++ (UIColor *)colorTealLight; // compass-rose move stick thumb (#4DB8AB)
 + (UIColor *)colorGrey;    // Start / Select
 + (UIColor *)fillColorForInputMask:(uint32_t)mask;
 + (UIColor *)titleColorForInputMask:(uint32_t)mask;

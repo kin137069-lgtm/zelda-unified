@@ -18,6 +18,8 @@
 + (UIColor *)colorViolet { return [self colorFromHex:0x7E4FC9 alpha:0.94]; }
 + (UIColor *)colorAmber { return [self colorFromHex:0xE9A925 alpha:1.0]; }
 + (UIColor *)colorNavy { return [self colorFromHex:0x1B2A4A alpha:1.0]; }
++ (UIColor *)colorTeal { return [self colorFromHex:0x22A6A0 alpha:0.92]; }
++ (UIColor *)colorTealLight { return [self colorFromHex:0x4DB8AB alpha:0.95]; }
 + (UIColor *)colorGrey { return [UIColor colorWithWhite:0.28 alpha:0.92]; }
 
 + (UIColor *)fillColorForInputMask:(uint32_t)mask {

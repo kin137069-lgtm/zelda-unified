@@ -27,7 +27,13 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 
 @implementation ZELDAPadOverlay {
     NSMutableArray<ZELDABubbleButton *> *_buttons;
+    // Move control: the floating compass rose (teal base with a lighter
+    // thumb that follows the finger). The four arrow buttons are the
+    // N/E/S/W indicators on the base; the thumb is purely visual — the
+    // direction bits still come from the touch displacement.
     UIView *_dpadGroup;
+    UIView *_dpadThumb;
+    CAShapeLayer *_dpadThumbSpiral;
     ZELDABubbleButton *_dpadUp, *_dpadDown, *_dpadLeft, *_dpadRight;
     ZELDAGridView *_gridView;
     UIView *_editorBar;
@@ -121,7 +127,7 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     _dpadGroup = [UIView new];
     _dpadGroup.accessibilityLabel = @"D-pad";
     _dpadGroup.accessibilityIdentifier = @"DPad";
-    _dpadGroup.backgroundColor = UIColor.clearColor;
+    _dpadGroup.backgroundColor = [ZELDALook colorTeal];
     _dpadGroup.layer.cornerRadius = 14.0;
     _dpadGroup.hidden = YES;  // floating: hidden until the thumb lands
     _dpadGroup.userInteractionEnabled = NO;
@@ -132,6 +138,20 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     _dpadDown = [self dpadVisualButton:@"▼" mask:ZELDAInputDown identifier:@"D_D"];
     _dpadLeft = [self dpadVisualButton:@"◀" mask:ZELDAInputLeft identifier:@"D_L"];
     _dpadRight = [self dpadVisualButton:@"▶" mask:ZELDAInputRight identifier:@"D_R"];
+
+    // The compass thumb: a lighter teal disc with a white spiral,
+    // centred on the base; it follows the steering finger (purely
+    // visual — the direction bits still come from the displacement).
+    _dpadThumb = [[UIView alloc] initWithFrame:CGRectZero];
+    _dpadThumb.backgroundColor = [ZELDALook colorTealLight];
+    _dpadThumb.userInteractionEnabled = NO;
+    [_dpadGroup addSubview:_dpadThumb];
+    _dpadThumbSpiral = [CAShapeLayer layer];
+    _dpadThumbSpiral.fillColor = UIColor.clearColor.CGColor;
+    _dpadThumbSpiral.strokeColor = UIColor.whiteColor.CGColor;
+    _dpadThumbSpiral.lineWidth = 2.0;
+    _dpadThumbSpiral.lineCap = kCALineCapRound;
+    [_dpadThumb.layer addSublayer:_dpadThumbSpiral];
 
     _gridView = [[ZELDAGridView alloc] initWithFrame:CGRectZero];
     _gridView.hidden = YES;
@@ -154,11 +174,12 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 - (ZELDABubbleButton *)dpadVisualButton:(NSString *)label mask:(uint32_t)mask identifier:(NSString *)identifier {
     ZELDABubbleButton *button = [ZELDABubbleButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:label forState:UIControlStateNormal];
-    [button setTitleColor:[ZELDALook titleColorForInputMask:mask] forState:UIControlStateNormal];
-    button.titleLabel.font = [UIFont systemFontOfSize:18.0 weight:UIFontWeightBold];
-    button.backgroundColor = [ZELDALook fillColorForInputMask:mask];
-    button.layer.borderWidth = 2.0;
-    button.layer.borderColor = [ZELDALook colorNavy].CGColor;
+    // Compass-rose arrows: plain white triangles on the teal base, no
+    // fill and no rim of their own (the base is the disc).
+    [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:22.0 weight:UIFontWeightBold];
+    button.backgroundColor = UIColor.clearColor;
+    button.layer.borderWidth = 0.0;
     button.accessibilityLabel = label;
     button.accessibilityIdentifier = identifier;
     button.userInteractionEnabled = NO;  // visual only; the overlay tracks the D-pad
@@ -297,6 +318,8 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     _inputMask = 0;
     _dpadTouch = nil;
     [self setDPadDirections:0];
+    // The thumb springs back to the centre of the base.
+    _dpadThumb.center = CGPointMake(_dpadGroup.bounds.size.width * 0.5, _dpadGroup.bounds.size.height * 0.5);
     for (ZELDABubbleButton *button in _buttons)
         button.transform = CGAffineTransformIdentity;
     if (!self.settings.fixedDPad && !_editing)
@@ -334,7 +357,14 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 
 - (void)updateDPadForTouch:(UITouch *)touch {
     CGPoint p = [touch locationInView:self];
-    [self setDPadDirections:[self directionsForVector:CGPointMake(p.x - _dpadCenter.x, p.y - _dpadCenter.y)]];
+    CGPoint v = CGPointMake(p.x - _dpadCenter.x, p.y - _dpadCenter.y);
+    [self setDPadDirections:[self directionsForVector:v]];
+    // The thumb follows the finger, clamped inside the base.
+    CGFloat w = _dpadGroup.bounds.size.width;
+    CGFloat maxR = w * 0.5 - _dpadThumb.bounds.size.width * 0.5;
+    CGFloat len = hypot(v.x, v.y);
+    CGFloat scale = len > maxR && len > 0 ? maxR / len : 1.0;
+    _dpadThumb.center = CGPointMake(w * 0.5 + v.x * scale, w * 0.5 + v.y * scale);
 }
 
 // ---------------------------------------------------------------- touch routing
@@ -415,6 +445,8 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         if (touch == _dpadTouch) {
             _dpadTouch = nil;
             [self setDPadDirections:0];
+            _dpadThumb.center = CGPointMake(_dpadGroup.bounds.size.width * 0.5,
+                                            _dpadGroup.bounds.size.height * 0.5);
             if (!self.settings.fixedDPad)
                 _dpadGroup.hidden = YES;
         }
@@ -450,17 +482,49 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 }
 
 - (void)layoutDPadButtons {
-    CGFloat cell = _dpadGroup.bounds.size.width / 3.0;
-    CGPoint c = _dpadGroup.center;
+    // The arrows live in group-local coordinates now, so the teal disc
+    // (the group itself) lines up with them.
+    CGFloat w = _dpadGroup.bounds.size.width;
+    CGFloat cell = w / 3.0;
+    CGPoint centre = CGPointMake(w * 0.5, w * 0.5);
     const struct { ZELDABubbleButton *button; CGFloat x, y; } cells[] = {
         {_dpadUp, 0, -1}, {_dpadDown, 0, 1}, {_dpadLeft, -1, 0}, {_dpadRight, 1, 0},
     };
     for (const auto &cellInfo : cells) {
         cellInfo.button.bounds = CGRectMake(0, 0, cell, cell);
-        cellInfo.button.center = CGPointMake(c.x + cellInfo.x * cell, c.y + cellInfo.y * cell);
+        cellInfo.button.center = CGPointMake(centre.x + cellInfo.x * cell, centre.y + cellInfo.y * cell);
     }
     for (ZELDABubbleButton *button in @[_dpadUp, _dpadDown, _dpadLeft, _dpadRight])
         button.layer.cornerRadius = cell * 0.5;
+    // The base is a disc, and the thumb rests centred on it until a
+    // finger steers it.
+    _dpadGroup.layer.cornerRadius = w * 0.5;
+    CGFloat thumbSide = w * 0.34;
+    _dpadThumb.bounds = CGRectMake(0, 0, thumbSide, thumbSide);
+    _dpadThumb.layer.cornerRadius = thumbSide * 0.5;
+    if (_dpadTouch == nil)
+        _dpadThumb.center = centre;
+    _dpadThumbSpiral.frame = _dpadThumb.bounds;
+    _dpadThumbSpiral.path = [self spiralPathInRect:_dpadThumb.bounds].CGPath;
+}
+
+// A white spiral for the compass thumb (Wind Waker reference).
+- (UIBezierPath *)spiralPathInRect:(CGRect)rect {
+    UIBezierPath *path = [UIBezierPath bezierPath];
+    CGPoint c = CGPointMake(CGRectGetMidX(rect), CGRectGetMidY(rect));
+    CGFloat maxR = MIN(rect.size.width, rect.size.height) * 0.36;
+    const double turns = 2.5;
+    const double steps = 60.0;
+    for (double i = 0; i <= steps; i++) {
+        double t = i / steps * turns * 2.0 * M_PI;
+        double r = 1.0 + (maxR - 1.0) * (i / steps);
+        CGPoint p = CGPointMake(c.x + r * cos(t), c.y + r * sin(t));
+        if (i == 0)
+            [path moveToPoint:p];
+        else
+            [path addLineToPoint:p];
+    }
+    return path;
 }
 
 - (void)layoutSubviews {
@@ -570,23 +634,29 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         // they must never intercept a touch.
         if (![self isDPadButton:control])
             control.userInteractionEnabled = !control.hidden;
-        control.alpha = alpha;
+        // The compass arrows inherit the group's alpha (the whole rose
+        // fades as one); giving them their own alpha would double-fade.
+        if (![self isDPadButton:control])
+            control.alpha = alpha;
         UIColor *border = [UIColor colorWithWhite:1.0 alpha:0.68];
         CGFloat width = 2.0;
         if (_editing && ![self isDPadButton:control]) {
             border = control == _selected ? [UIColor colorWithRed:0.20 green:0.78 blue:1.0 alpha:1.0]
                                           : [UIColor colorWithRed:1.0 green:0.78 blue:0.20 alpha:0.95];
             width = control == _selected ? 4.0 : 3.0;
-        } else if (!_editing && [control isKindOfClass:ZELDABubbleButton.class]) {
+        } else if (!_editing && [control isKindOfClass:ZELDABubbleButton.class] && ![self isDPadButton:control]) {
             // The reference's bubble buttons have a navy rim (NAVY 1B2A4A).
             border = [ZELDALook colorNavy];
         }
+        if ([self isDPadButton:control] && !_editing)
+            width = 0.0;  // the compass arrows carry no rim of their own in play
         control.layer.borderColor = border.CGColor;
         control.layer.borderWidth = width;
     }
     BOOL showGroup = _editing || self.settings.fixedDPad || _dpadTouch != nil;
     _dpadGroup.hidden = !showGroup || [removed containsObject:_dpadGroup.accessibilityIdentifier];
     _dpadGroup.userInteractionEnabled = _editing;
+    _dpadGroup.alpha = alpha;  // the whole compass rose fades as one
     _dpadGroup.layer.borderColor = (_selected == _dpadGroup
         ? [UIColor colorWithRed:0.20 green:0.78 blue:1.0 alpha:1.0]
         : [UIColor colorWithRed:1.0 green:0.78 blue:0.20 alpha:0.95]).CGColor;

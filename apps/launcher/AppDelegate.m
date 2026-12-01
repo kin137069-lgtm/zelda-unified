@@ -16,4 +16,10 @@
     return YES;
 }
 
+// The whole app is landscape-only (picker and game alike).
+- (UIInterfaceOrientationMask)application:(UIApplication *)application
+    supportedInterfaceOrientationsForWindow:(nullable UIWindow *)window {
+    return UIInterfaceOrientationMaskLandscape;
+}
+
 @end

@@ -353,7 +353,9 @@ static NSString *const kMetalShaderSource =
                                                                    message:nil
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
     __weak typeof(self) weakSelf = self;
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Edit Controls"
+    // The action names what is inside the editor, so the user can find
+    // move/resize/opacity without guessing.
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Edit Controls (move · resize · opacity)"
                                               style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction *action) {
                                                 EngineHostViewController *strongSelf = weakSelf;
