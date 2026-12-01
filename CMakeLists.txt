@@ -127,5 +127,8 @@ set_target_properties(ZeldaUnified PROPERTIES
   XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET 16.0
   XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
   XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME AppIcon
+  # The overlay uses __weak references; the CMake-generated project
+  # does not enable ARC for .mm files unless asked.
+  XCODE_ATTRIBUTE_CLANG_ENABLE_OBJC_ARC YES
   OUTPUT_NAME "Zelda Unified"
 )
