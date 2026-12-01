@@ -331,19 +331,19 @@ static NSString *const kMetalShaderSource =
     [sheet addAction:[UIAlertAction actionWithTitle:@"Edit Controls"
                                               style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction *action) {
-                                                [weakSelf.overlay setMenuOpen:NO];
-                                                [weakSelf.overlay setEditing:YES];
+                                                [weakSelf->_overlay setMenuOpen:NO];
+                                                [weakSelf->_overlay setEditing:YES];
                                             }]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Quit to Library"
                                               style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction *action) {
-                                                [weakSelf.overlay setMenuOpen:NO];
+                                                [weakSelf->_overlay setMenuOpen:NO];
                                                 [weakSelf.navigationController popViewControllerAnimated:YES];
                                             }]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel"
                                               style:UIAlertActionStyleCancel
                                             handler:^(UIAlertAction *action) {
-                                                [weakSelf.overlay setMenuOpen:NO];
+                                                [weakSelf->_overlay setMenuOpen:NO];
                                             }]];
     sheet.popoverPresentationController.sourceView = _overlay.menuButton;
     sheet.popoverPresentationController.sourceRect = _overlay.menuButton.bounds;
