@@ -1,0 +1,131 @@
+# Zelda Unified — CMake superbuild (phase 1: launcher + A Link to the Past).
+#
+# One Xcode app target, one engine static library per game, one UIKit
+# launcher. Later phases add their engines as further static-library
+# targets (each with its own flags, pins and patches, in isolation) and
+# link them into the same app target.
+#
+# Configure + build on a Mac (or a GitHub Actions macos-15 runner):
+#   cmake -S . -B build/ios -G Xcode \
+#     -DCMAKE_SYSTEM_NAME=iOS \
+#     -DCMAKE_OSX_SYSROOT=iphoneos \
+#     -DCMAKE_OSX_ARCHITECTURES=arm64 \
+#     -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
+#     -DCMAKE_BUILD_TYPE=Release
+#   cmake --build build/ios --config Release --target ZeldaUnified
+#
+# The build is ROM-free: no game data is downloaded, generated or
+# embedded anywhere. zelda3_assets.dat is imported by the user at
+# runtime (see apps/launcher/GameImportViewController.m).
+
+cmake_minimum_required(VERSION 3.28)
+project(ZeldaUnified C CXX OBJC OBJCXX)
+
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  message(FATAL_ERROR "This project builds for iOS only. Configure with -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos")
+endif()
+
+# ---------------------------------------------------------------- SDL2
+# The engines use SDL2 audio-only (no SDL window, no SDL event loop).
+# Built from the pinned release tarball as a static library.
+include(ExternalProject)
+set(SDL2_INSTALL ${CMAKE_BINARY_DIR}/deps/SDL2)
+ExternalProject_Add(sdl2_ep
+  URL https://github.com/libsdl-org/SDL/releases/download/release-2.30.11/SDL2-2.30.11.tar.gz
+  URL_HASH SHA256=8b8d4aef2038533da814965220f88f77d60dfa0f32685f80ead65e501337da7f
+  CMAKE_ARGS
+    -DCMAKE_INSTALL_PREFIX=${SDL2_INSTALL}
+    -DCMAKE_SYSTEM_NAME=iOS
+    -DCMAKE_OSX_SYSROOT=iphoneos
+    -DCMAKE_OSX_ARCHITECTURES=arm64
+    -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0
+    -DCMAKE_BUILD_TYPE=Release
+    -DSDL_SHARED=OFF
+    -DSDL_STATIC=ON
+    -DSDL_TEST=OFF
+    -DSDL_TEST_LIBRARY=OFF
+  BUILD_BYPRODUCTS ${SDL2_INSTALL}/lib/libSDL2.a
+)
+add_library(SDL2 STATIC IMPORTED GLOBAL)
+set_target_properties(SDL2 PROPERTIES IMPORTED_LOCATION ${SDL2_INSTALL}/lib/libSDL2.a)
+add_dependencies(SDL2 sdl2_ep)
+
+# ------------------------------------------------- A Link to the Past
+# snesrev/zelda3 @ 45a149d8, MIT. Built as a static library with hidden
+# symbol visibility; only the zelda_alttp_* host functions are exported.
+set(ZELDA3_DIR ${CMAKE_CURRENT_SOURCE_DIR}/engines/alttp/zelda3)
+file(GLOB ZELDA3_SRC ${ZELDA3_DIR}/src/*.c)
+list(REMOVE_ITEM ZELDA3_SRC ${ZELDA3_DIR}/src/glsl_shader.c) # OpenGL-only, unused on iOS
+file(GLOB ZELDA3_SNES ${ZELDA3_DIR}/snes/*.c)
+add_library(zelda3 STATIC
+  ${ZELDA3_SRC}
+  ${ZELDA3_SNES}
+  ${ZELDA3_DIR}/third_party/opus-1.3.1-stripped/opus_decoder_amalgam.c
+)
+# NOTE: engines/alttp/zelda3/src/zelda_alttp_host.c is picked up by the
+# ZELDA3_SRC glob above. It lives in src/ (not in host/) on purpose:
+# the engine's headers must resolve by quoted include from src/, and
+# adding src/ to the include path would shadow glibc's <features.h>
+# with the engine's own features.h. The public header stays in host/.
+target_include_directories(zelda3 PRIVATE
+  ${ZELDA3_DIR}
+  ${SDL2_INSTALL}/include/SDL2
+)
+target_compile_definitions(zelda3 PRIVATE SYSTEM_VOLUME_MIXER_AVAILABLE=0)
+target_compile_options(zelda3 PRIVATE -fvisibility=hidden)
+set_target_properties(zelda3 PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)
+add_dependencies(zelda3 sdl2_ep)
+target_link_libraries(zelda3 PRIVATE SDL2)
+
+# ---------------------------------------------------------------- launcher
+add_executable(ZeldaUnified MACOSX_BUNDLE
+  apps/launcher/main.m
+  apps/launcher/AppDelegate.m
+  apps/launcher/LibraryViewController.m
+  apps/launcher/GameImportViewController.m
+  apps/launcher/EngineHostViewController.m
+  apps/launcher/GameRegistry.m
+  shared/controls/ZELDAPadLook.m
+  shared/controls/ZELDAPadOverlay.mm
+  shared/controls/ZELDAPadSettings.m
+  apps/launcher/Assets.xcassets
+  apps/launcher/LaunchScreen.storyboard
+)
+# The shipped 4:3-defaults config lands in the bundle's Resources; the
+# host copies it into Documents/alttp/ on first launch.
+set_source_files_properties(engines/alttp/zelda3.ini PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+target_sources(ZeldaUnified PRIVATE engines/alttp/zelda3.ini)
+target_include_directories(ZeldaUnified PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/engines/alttp/host
+  ${CMAKE_CURRENT_SOURCE_DIR}/shared/controls
+  ${CMAKE_CURRENT_SOURCE_DIR}/apps/launcher
+)
+target_link_libraries(ZeldaUnified PRIVATE
+  zelda3
+  SDL2
+  "-framework UIKit"
+  "-framework Foundation"
+  "-framework Metal"
+  "-framework MetalKit"
+  "-framework QuartzCore"
+  "-framework CoreGraphics"
+  "-framework UniformTypeIdentifiers"
+  "-framework AVFoundation"
+  "-framework AudioToolbox"
+  "-framework CoreAudio"
+  "-framework CoreMotion"
+  "-framework CoreVideo"
+  "-framework GameController"
+  "-framework CoreHaptics"
+)
+set_target_properties(ZeldaUnified PROPERTIES
+  MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/apps/launcher/Info.plist
+  MACOSX_BUNDLE_GUI_IDENTIFIER dev.zelda.unified
+  XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER dev.zelda.unified
+  XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO
+  XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY ""
+  XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET 16.0
+  XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+  XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME AppIcon
+  OUTPUT_NAME "Zelda Unified"
+)

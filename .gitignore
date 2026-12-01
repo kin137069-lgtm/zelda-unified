@@ -1,0 +1,29 @@
+# Game data — never in git, never in CI, never in the IPA.
+*.sfc
+*.smc
+*.nes
+*.gbc
+*.gba
+*.gb
+zelda3_assets.dat
+*.sav
+*.dat
+sram.dat
+sram.bak
+saves/
+
+# Build outputs
+build/
+*.ipa
+*.app
+DerivedData/
+
+# Signing material
+*.mobileprovision
+*.p12
+*.cer
+
+# macOS / Xcode
+.DS_Store
+*.xcuserstate
+xcuserdata/

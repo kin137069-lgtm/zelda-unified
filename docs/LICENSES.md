@@ -1,0 +1,36 @@
+# Zelda Unified — licences and attribution
+
+This app is for the user's own devices only and must stay private.
+See the per-component notes below.
+
+## Engines (phase 1)
+
+| Component | Licence | Notes |
+|---|---|---|
+| A Link to the Past — `snesrev/zelda3` @ `45a149d8` | **MIT** (+ bundled Opus BSD-style licence text, see `engines/alttp/LICENSE.txt`) | Permissive; keep the notice. Covers the code, not Nintendo's game data — the ROM and `zelda3_assets.dat` must never be redistributed or committed. Private one-app build, including modification and combining: allowed. |
+| SDL2 2.30.11 | **zlib** | Permissive; used audio-only. |
+
+## Shared controls
+
+The bubble-button look and the layout editor in `shared/controls/`
+are adapted from the kwshd touch layer (`cheemu21/
+kid-with-sister-hd-ios-port`, **MPL-2.0**) via our BlueWake fork
+(`kin137069-lgtm/bluewake`, branch `drag-look`, `BWGameOverlay.mm`).
+No artwork files were copied — the look is recreated in code from the
+reference's fallback drawing. Keep the MPL-2.0 attribution and notices
+on adapted code.
+
+## Later phases (not in this build yet)
+
+| Component | Licence | Notes |
+|---|---|---|
+| Zelda II — `troyedwardsjr/z2rs` | MIT | Permissive; keep the notice. |
+| Link's Awakening — `sp00nznet/LinksAwakening` | MIT | Permissive; keep the notice. |
+| The Legend of Zelda — `mstan/LegendOfZeldaNESRecomp` | **PolyForm Noncommercial 1.0.0** | Private personal use is a permitted purpose; no commercial use, no sublicensing. Keep the licence + notices in the build. |
+| The Minish Cap — `999sian/tmc` | **GPL-3.0** | Copyleft. Private personal use is fine; if the app were ever distributed, the combined work must be offered under GPL-3.0 with source. |
+| The Minish Cap — `awkitsune/tmc_macos` | **No licence file** (unlicensed) | Its own code is all-rights-reserved by default; cannot be published/redistributed without sorting this out. |
+
+## Nintendo game data
+
+Not licensed to us. The user's own ROMs only, imported on his device,
+never in git, CI, or the IPA.

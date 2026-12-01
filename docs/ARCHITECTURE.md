@@ -1,0 +1,95 @@
+# Zelda Unified — architecture (condensed)
+
+Full design investigation: `~/workspace/zelda-unified/plan-first-four.md`
+(kept out of this repo). This file is the condensed record of what
+phase 1 actually builds.
+
+## Shape
+
+One Xcode app target, one engine static library per game, one UIKit
+launcher. Phase 1: launcher + A Link to the Past only.
+
+```
+zelda-unified/
+├── CMakeLists.txt                  superbuild: SDL2 (ExternalProject)
+│                                   + zelda3 static lib + launcher app
+├── apps/launcher/                  UIKit shell (ObjC) — the only main()
+│   ├── main.m                      the app's only main()
+│   ├── AppDelegate.m               window + root navigation controller
+│   ├── LibraryViewController.*     the picker grid
+│   ├── GameImportViewController.*  per-game document-picker import
+│   ├── EngineHostViewController.*  hosts one engine's Metal view + overlay
+│   ├── GameRegistry.*              the five games' metadata + save paths
+│   ├── Info.plist, LaunchScreen.storyboard, Assets.xcassets
+├── engines/alttp/                  pinned snesrev/zelda3 @ 45a149d8 + host glue
+├── shared/controls/                ZELDAPadOverlay (D-pad + bubble buttons)
+└── .github/workflows/ios-app-only.yml
+```
+
+## Framing: host-driven (phase-0 spike 0a verdict)
+
+The launcher owns the app and steps the engine one frame at a time on
+a `CADisplayLink`, presenting the engine's CPU framebuffer through one
+shared Metal view. SDL is initialised **audio-only**; there is no SDL
+window, renderer or event loop, and SDL never touches the app delegate.
+
+The seam exists upstream: `ZeldaRunFrame(input)` and
+`ZeldaDrawPpuFrame(pixel_buffer, pitch, flags)` are SDL-free
+(`zelda_rtl.c`, `snes/ppu.c` contain no SDL calls), and
+`ZeldaRenderAudio()` is a pure render function the SDL audio callback
+pulls from. The fallback (SDL owns the delegate while a game runs, the
+PadMint/BlueWake pattern) was not needed for ALTTP.
+
+## Entry point
+
+Upstream `src/main.c` is **not compiled**. Its responsibilities live in
+`engines/alttp/zelda3/src/zelda_alttp_host.c` — see
+`engines/alttp/patches/README.md` for the piece-by-piece mapping.
+The engine exposes exactly one API (`zelda_alttp_host.h`): start, step,
+pause, save SRAM, reset, stop. The library is built with hidden symbol
+visibility; only the `zelda_alttp_*` functions are exported.
+
+## Controls
+
+Shared 2D model (`shared/controls/`): a floating 8-way D-pad (default;
+appears where the left thumb lands, with a Fixed toggle in the editor)
++ bubble buttons (kwshd look: coloured disc, white shine top-left,
+navy rim, white pressed wash; X/Y add a dashed white ring). ALTTP set:
+D-pad + A/B/X/Y + Start/Select + L/R. Layout editor: drag to move,
+snap-to-grid 0.025, pinch to resize 0.6–1.75×, remove/restore, grid
+background. Layouts, opacity (default 0.45) and size are saved per game.
+
+## Presentation
+
+One shared Metal view. The engine renders 256×224 ARGB8888 into a CPU
+buffer; the host uploads it into a BGRA8Unorm texture (same byte order
+on little-endian arm64) and draws it aspect-fit with a nearest sampler
+so the pixels stay crisp. No GPU textures from ROM data, no BC-texture
+issue (software PPU → RGBA texture).
+
+## Saves and files
+
+Each game's files live under its own folder in the app container
+(`Documents/alttp/`). The host `chdir`s there before starting the
+engine, so the engine's CWD-relative paths (`zelda3_assets.dat`,
+`zelda3.ini`, `saves/sram.dat`) land in the right place. In-game saves
+write SRAM themselves; the launcher also saves SRAM on quit to the
+picker and on backgrounding.
+
+## Lifecycle (phase-0 spike 0e verdict)
+
+Upstream has no teardown (`ZeldaInitialize()` has no matching
+shutdown; re-running it would leak its allocations). So the engine is
+started **once per process** and **parked** on quit to the picker
+(SRAM saved, audio paused). Relaunching a parked engine is
+`ZeldaReset(true)` — back to the title screen, SRAM kept. A fresh
+process launch starts clean. RAM does not grow across park/relaunch
+cycles because nothing is re-allocated.
+
+## Rendering defaults
+
+4:3, optional features off: `ExtendedAspectRatio = 4:3`,
+`NewRenderer = 0`, `EnhancedMode7 = 0`, `NoSpriteLimits = 0`, all
+`[Features]` off, `EnableMSU = false`. The widescreen/enhanced paths
+carry the known RAM-mismatch bug reports (upstream #246, #255, #245,
+#242); the stock path is the fully-playable one.

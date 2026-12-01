@@ -1,0 +1,60 @@
+// Zelda Unified — shared 2D touch overlay.
+//
+// A floating 8-way D-pad (default) + bubble buttons, with the look and
+// the layout editor adapted from the kwshd touch layer (cheemu21/
+// kid-with-sister-hd-ios-port, MPL-2.0) via our BlueWake fork
+// (kin137069-lgtm/bluewake, branch drag-look, BWGameOverlay.mm).
+// What does NOT transfer from BlueWake: the floating compass move stick
+// and the swipe camera — these are 2D games with no camera, so the move
+// control is a D-pad, not a stick.
+//
+// D-pad: by default it FLOATS — it appears where the left thumb lands,
+// because the whole controls model is floating-first and it keeps the
+// screen clean when idle. A "Fixed D-pad" toggle in the editor pins it
+// at its saved/default spot. Diagonal input is 8-way; the D-pad writes
+// the engine's direction bits directly.
+//
+// The host reads inputMask once per frame (CADisplayLink) and hands it
+// to the running engine. The overlay never talks to an engine itself.
+//
+// Editor (from the ⋯ menu): drag to move, snap-to-grid 0.025, pinch to
+// resize 0.6–1.75×, remove/restore, grid background. Layouts, opacity
+// and size are saved per game (ZELDAPadSettings).
+
+#import <UIKit/UIKit.h>
+#import "ZELDAPadInput.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+typedef NS_ENUM(NSInteger, ZELDAPadButtonSet) {
+    ZELDAPadButtonSetSNES,  // D-pad + A/B/X/Y + Start/Select + L/R (phase 1)
+};
+
+@interface ZELDAPadOverlay : UIView
+
+- (instancetype)initWithGameId:(NSString *)gameId buttonSet:(ZELDAPadButtonSet)buttonSet;
+
+// Current input bitmask, read by the host once per frame.
+@property(nonatomic, readonly) uint32_t inputMask;
+
+// The ⋯ menu button (top-right, fades after 5 s idle). The host wires
+// its action (an action sheet: Edit Controls / Quit to Library).
+@property(nonatomic, strong, readonly) UIButton *menuButton;
+
+// Editing state. While editing, controls send no input.
+@property(nonatomic) BOOL editing;
+
+// Tell the overlay a menu is open, so the ⋯ button does not fade while
+// it is. Call with NO + noteTouchActivity when the menu closes.
+- (void)setMenuOpen:(BOOL)open;
+
+// Restart the 5 s idle timer (call on any overlay touch; the overlay
+// also calls it for its own touches).
+- (void)noteTouchActivity;
+
+// Clear all held input (call when the game pauses or quits).
+- (void)clearTouchInput;
+
+@end
+
+NS_ASSUME_NONNULL_END

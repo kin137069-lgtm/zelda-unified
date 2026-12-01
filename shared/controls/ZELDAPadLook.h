@@ -1,0 +1,40 @@
+// Zelda Unified — shared controls look.
+//
+// The bubble-button look adapted from the kwshd touch layer (cheemu21/
+// kid-with-sister-hd-ios-port, MPL-2.0) via our BlueWake fork
+// (kin137069-lgtm/bluewake, branch drag-look, BWGameOverlay.mm):
+// a coloured disc, a white shine top-left, a navy rim in play, and a
+// white wash while pressed. No artwork files are copied — the look is
+// recreated here in code. X/Y item slots add a dashed white ring.
+// Colours: A GREEN 3CB043, B RED D9362B, X/Y SKY 2F8FD8,
+// D-pad VIOLET 7E4FC9 with AMBER E9A925 titles, NAVY rim 1B2A4A.
+// See docs/LICENSES.md for the MPL-2.0 attribution.
+
+#import <UIKit/UIKit.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+@interface ZELDALook : NSObject
++ (UIColor *)colorGreen;   // A
++ (UIColor *)colorRed;     // B
++ (UIColor *)colorSky;     // X / Y
++ (UIColor *)colorViolet;  // D-pad, L / R
++ (UIColor *)colorAmber;   // D-pad titles
++ (UIColor *)colorNavy;    // play-time rim
++ (UIColor *)colorGrey;    // Start / Select
++ (UIColor *)fillColorForInputMask:(uint32_t)mask;
++ (UIColor *)titleColorForInputMask:(uint32_t)mask;
+@end
+
+// A bubble button: coloured disc + white shine top-left + white pressed
+// wash. Set dashedOutline (X/Y) to add the dashed white ring.
+@interface ZELDABubbleButton : UIButton
+@property(nonatomic, strong, nullable) CAShapeLayer *dashedOutline;
+@end
+
+// The layout editor's grid background: a subtle white grid over the
+// whole screen, only while editing. Purely visual (touches pass through).
+@interface ZELDAGridView : UIView
+@end
+
+NS_ASSUME_NONNULL_END

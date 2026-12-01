@@ -1,0 +1,114 @@
+// Zelda Unified — game registry (see GameRegistry.h).
+
+#import "GameRegistry.h"
+#import "zelda_alttp_host.h"
+
+@implementation ZELDAGame
+
+- (instancetype)initWithGameId:(NSString *)gameId
+                         title:(NSString *)title
+                        system:(NSString *)system
+                   systemColor:(UIColor *)systemColor
+                  dataFileName:(NSString *)dataFileName
+           dataFileDescription:(NSString *)dataFileDescription
+               engineAvailable:(BOOL)engineAvailable {
+    if ((self = [super init])) {
+        _gameId = [gameId copy];
+        _title = [title copy];
+        _system = [system copy];
+        _systemColor = systemColor;
+        _dataFileName = [dataFileName copy];
+        _dataFileDescription = [dataFileDescription copy];
+        _engineAvailable = engineAvailable;
+    }
+    return self;
+}
+
+- (NSString *)dataDirectory {
+    NSArray<NSString *> *paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
+    return [paths[0] stringByAppendingPathComponent:self.gameId];
+}
+
+- (nullable NSString *)dataFilePath {
+    NSString *path = [[self dataDirectory] stringByAppendingPathComponent:self.dataFileName];
+    return [[NSFileManager defaultManager] fileExistsAtPath:path] ? path : nil;
+}
+
+- (ZELDAGameStatus)status {
+    if (!self.engineAvailable)
+        return ZELDAGameStatusNotInstalled;
+    NSString *path = [self dataFilePath];
+    if (path == nil)
+        return ZELDAGameStatusNeedsFile;
+    // The ALTTP engine validates the file's header (signature + 165
+    // assets + offset walk) before it ever starts.
+    if ([self.gameId isEqualToString:@"alttp"])
+        return zelda_alttp_validate_assets(path.UTF8String) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
+    return ZELDAGameStatusNeedsFile;
+}
+
+- (NSString *)statusText {
+    switch ([self status]) {
+        case ZELDAGameStatusReady: return @"Ready";
+        case ZELDAGameStatusNeedsFile: return @"Needs game file";
+        case ZELDAGameStatusNotInstalled: return @"Not installed";
+    }
+}
+
+@end
+
+@implementation ZELDAGameRegistry
+
++ (NSArray<ZELDAGame *> *)allGames {
+    static NSArray<ZELDAGame *> *games = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        games = @[
+            [[ZELDAGame alloc] initWithGameId:@"zelda1"
+                                        title:@"The Legend of Zelda"
+                                       system:@"NES"
+                                  systemColor:[UIColor colorWithRed:0.85 green:0.25 blue:0.25 alpha:1.0]
+                                 dataFileName:@"zelda.nes"
+                          dataFileDescription:@"The Legend of Zelda (USA), PRG0 (.nes)"
+                              engineAvailable:NO],
+            [[ZELDAGame alloc] initWithGameId:@"zelda2"
+                                        title:@"Zelda II: The Adventure of Link"
+                                       system:@"NES"
+                                  systemColor:[UIColor colorWithRed:0.85 green:0.25 blue:0.25 alpha:1.0]
+                                 dataFileName:@"zelda2.nes"
+                          dataFileDescription:@"Zelda II (USA) (.nes)"
+                              engineAvailable:NO],
+            [[ZELDAGame alloc] initWithGameId:@"alttp"
+                                        title:@"A Link to the Past"
+                                       system:@"SNES"
+                                  systemColor:[UIColor colorWithRed:0.55 green:0.35 blue:0.85 alpha:1.0]
+                                 dataFileName:@"zelda3_assets.dat"
+                          dataFileDescription:@"zelda3_assets.dat — generated from your USA A Link to the Past (SNES) ROM"
+                              engineAvailable:YES],
+            [[ZELDAGame alloc] initWithGameId:@"la"
+                                        title:@"Link's Awakening"
+                                       system:@"Game Boy"
+                                  systemColor:[UIColor colorWithRed:0.25 green:0.65 blue:0.35 alpha:1.0]
+                                 dataFileName:@"linksawakening.gbc"
+                          dataFileDescription:@"Link's Awakening DX (USA, Europe) (Rev 2) (.gbc)"
+                              engineAvailable:NO],
+            [[ZELDAGame alloc] initWithGameId:@"tmc"
+                                        title:@"The Minish Cap"
+                                       system:@"GBA"
+                                  systemColor:[UIColor colorWithRed:0.35 green:0.35 blue:0.85 alpha:1.0]
+                                 dataFileName:@"minishcap.gba"
+                          dataFileDescription:@"The Minish Cap (USA) (.gba)"
+                              engineAvailable:NO],
+        ];
+    });
+    return games;
+}
+
++ (nullable ZELDAGame *)gameWithId:(NSString *)gameId {
+    for (ZELDAGame *game in [self allGames])
+        if ([game.gameId isEqualToString:gameId])
+            return game;
+    return nil;
+}
+
+@end

@@ -1,0 +1,105 @@
+# Build only the iOS app (no game data, unsigned) on GitHub's Mac.
+# The IPA is app-only: the user imports their own game file at runtime
+# (Files / document picker). No ROM, no zelda3_assets.dat and no other
+# game data is ever in the repo, in CI, or in the artifact.
+name: iOS app only
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app-only:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - name: Show the tools
+        run: |
+          set -e
+          echo "Runner: $(sw_vers -productVersion) $(uname -m)"
+          ls /Applications | grep -i xcode || true
+          xcodebuild -version || true
+          cmake --version || true
+      - name: Pick the newest Xcode
+        run: |
+          set -e
+          newest=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$newest" ]; then
+            echo "Using $newest"
+            sudo xcode-select -s "$newest"
+          fi
+          xcodebuild -version
+      - name: Install CMake
+        run: |
+          set -e
+          command -v cmake >/dev/null || brew install cmake
+          cmake --version
+      - name: Configure (iOS, Xcode generator)
+        run: |
+          set -e
+          cmake -S . -B build/ios -G Xcode \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
+            -DCMAKE_BUILD_TYPE=Release
+      - name: Build the app
+        run: |
+          set -e
+          cmake --build build/ios --config Release --target ZeldaUnified
+      - name: Package the unsigned app-only IPA
+        run: |
+          set -e
+          APP_PATH=$(find build/ios/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -n 1)
+          echo "App: $APP_PATH"
+          ls -lh "$APP_PATH"
+          rm -rf Payload ZeldaUnified-v0.1.0-app-only.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload ZeldaUnified-v0.1.0-app-only.ipa
+          ls -lh ZeldaUnified-v0.1.0-app-only.ipa
+      - name: Check the IPA
+        run: |
+          set -e
+          ls -lh ZeldaUnified-v0.1.0-app-only.ipa
+          unzip -l ZeldaUnified-v0.1.0-app-only.ipa | head -30
+          # No game data anywhere in the IPA.
+          if unzip -l ZeldaUnified-v0.1.0-app-only.ipa | grep -qiE "zelda3_assets|zelda3\.sfc|\.sfc|\.nes|\.gbc|\.gba|\.sav|sram\.dat"; then
+            echo "ERROR: app-only IPA contains game data" >&2
+            exit 1
+          fi
+          echo "OK: no game data in the IPA"
+          # Unsigned: no _CodeSignature.
+          rm -rf /tmp/zu-check && mkdir -p /tmp/zu-check && unzip -q ZeldaUnified-v0.1.0-app-only.ipa -d /tmp/zu-check
+          APP=$(find /tmp/zu-check/Payload -maxdepth 1 -name "*.app" -type d | head -n 1)
+          if [ -e "$APP/_CodeSignature" ]; then
+            echo "ERROR: IPA is signed" >&2
+            exit 1
+          fi
+          echo "OK: unsigned (no _CodeSignature)"
+          # Bundle id, min iOS, executable.
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist"
+          BIN="$APP/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")"
+          file "$BIN"
+          lipo -info "$BIN"
+          # The ALTTP engine must be linked in (exported host entry points).
+          nm -arch arm64 -gU "$BIN" | grep -E "zelda_alttp_(start|step|stop|reset)" || {
+            echo "ERROR: ALTTP engine entry points missing from the binary" >&2
+            exit 1
+          }
+          echo "OK: ALTTP engine entry points present"
+          # No personal identifiers in the binary.
+          if strings "$BIN" | grep -qiE "hamza|benelfahim|kin137069|apple.com.*team|TeamIdentifier"; then
+            echo "ERROR: personal identifiers in the binary" >&2
+            exit 1
+          fi
+          echo "OK: no personal identifiers"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zelda-unified-app-only
+          path: ZeldaUnified-v0.1.0-app-only.ipa
+          retention-days: 5

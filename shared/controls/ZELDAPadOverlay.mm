@@ -1,0 +1,820 @@
+// Zelda Unified — shared 2D touch overlay (see ZELDAPadOverlay.h).
+// Look + editor adapted from BlueWake's BWGameOverlay.mm (kwshd
+// adaptation, MPL-2.0 — see docs/LICENSES.md). No artwork copied.
+
+#import "ZELDAPadOverlay.h"
+#import "ZELDAPadLook.h"
+#import "ZELDAPadSettings.h"
+
+#import <algorithm>
+
+static const CGFloat kDPadDeadZone = 10.0;  // points from centre before a direction registers
+static const CGFloat kSnapStep = 0.025;     // normalised grid snap on drag end
+static const CGFloat kMinScale = 0.6;
+static const CGFloat kMaxScale = 1.75;
+static const NSTimeInterval kMenuFadeDelay = 5.0;
+static const CGFloat kMenuFadedAlpha = 0.15;
+
+static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFloat w, CGFloat h) {
+    return CGRectMake(CGRectGetMinX(safe) + nx * safe.size.width - w * 0.5,
+                      CGRectGetMinY(safe) + ny * safe.size.height - h * 0.5, w, h);
+}
+
+@interface ZELDAPadOverlay ()
+@property(nonatomic, strong) ZELDAPadSettings *settings;
+@property(nonatomic) ZELDAPadButtonSet buttonSet;
+@end
+
+@implementation ZELDAPadOverlay {
+    NSMutableArray<ZELDABubbleButton *> *_buttons;
+    UIView *_dpadGroup;
+    ZELDABubbleButton *_dpadUp, *_dpadDown, *_dpadLeft, *_dpadRight;
+    ZELDAGridView *_gridView;
+    UIView *_editorBar;
+    UILabel *_editorHint;
+    UISlider *_sizeSlider;
+    UISlider *_opacitySlider;
+    UISwitch *_fixedDPadSwitch;
+    UIButton *_menuButton;
+    NSTimer *_menuFadeTimer;
+    BOOL _menuOpen;
+    BOOL _editing;
+    uint32_t _inputMask;
+    UITouch *_dpadTouch;
+    CGPoint _dpadCenter;  // current D-pad centre (floating: where the thumb landed)
+    UIView *_selected;
+    CGFloat _pinchStartScale;
+}
+
+- (instancetype)initWithGameId:(NSString *)gameId buttonSet:(ZELDAPadButtonSet)buttonSet {
+    if ((self = [super initWithFrame:CGRectZero])) {
+        _settings = [[ZELDAPadSettings alloc] initWithGameId:gameId];
+        _buttonSet = buttonSet;
+        _buttons = [NSMutableArray array];
+        self.backgroundColor = UIColor.clearColor;
+        [self buildControls];
+    }
+    return self;
+}
+
+- (void)dealloc {
+    [_menuFadeTimer invalidate];
+}
+
+- (uint32_t)inputMask {
+    return _inputMask;
+}
+
+- (UIButton *)menuButton {
+    return _menuButton;
+}
+
+- (BOOL)editing {
+    return _editing;
+}
+
+// ---------------------------------------------------------------- build
+
+- (ZELDABubbleButton *)addButton:(NSString *)label mask:(uint32_t)mask identifier:(NSString *)identifier {
+    ZELDABubbleButton *button = [ZELDABubbleButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:label forState:UIControlStateNormal];
+    [button setTitleColor:[ZELDALook titleColorForInputMask:mask] forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:18.0 weight:UIFontWeightBold];
+    button.backgroundColor = [ZELDALook fillColorForInputMask:mask];
+    button.layer.borderWidth = 2.0;
+    button.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.36].CGColor;
+    // X/Y are item slots: a dashed white ring, as in the reference.
+    if (mask == ZELDAInputX || mask == ZELDAInputY) {
+        CAShapeLayer *dashed = [CAShapeLayer layer];
+        dashed.strokeColor = [UIColor whiteColor].CGColor;
+        dashed.fillColor = UIColor.clearColor.CGColor;
+        dashed.lineWidth = 2.0;
+        dashed.lineDashPattern = @[@6, @4];
+        dashed.zPosition = 10;
+        [button.layer addSublayer:dashed];
+        button.dashedOutline = dashed;
+    }
+    button.accessibilityLabel = label;
+    button.accessibilityIdentifier = identifier;
+    [button addTarget:self action:@selector(buttonDown:) forControlEvents:UIControlEventTouchDown];
+    [button addTarget:self action:@selector(buttonUp:)
+     forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    [_buttons addObject:button];
+    [self addSubview:button];
+    [self addEditGestures:button];
+    return button;
+}
+
+- (void)buildControls {
+    // Face buttons (SNES set). The D-pad's four directions are visual
+    // buttons inside the D-pad group — the overlay tracks the D-pad touch
+    // itself, so a finger can slide between directions.
+    [self addButton:@"A" mask:ZELDAInputA identifier:@"A"];
+    [self addButton:@"B" mask:ZELDAInputB identifier:@"B"];
+    [self addButton:@"X" mask:ZELDAInputX identifier:@"X"];
+    [self addButton:@"Y" mask:ZELDAInputY identifier:@"Y"];
+    [self addButton:@"Start" mask:ZELDAInputStart identifier:@"Start"];
+    [self addButton:@"Select" mask:ZELDAInputSelect identifier:@"Select"];
+    [self addButton:@"L" mask:ZELDAInputL identifier:@"L"];
+    [self addButton:@"R" mask:ZELDAInputR identifier:@"R"];
+
+    _dpadGroup = [UIView new];
+    _dpadGroup.accessibilityLabel = @"D-pad";
+    _dpadGroup.accessibilityIdentifier = @"DPad";
+    _dpadGroup.backgroundColor = UIColor.clearColor;
+    _dpadGroup.layer.cornerRadius = 14.0;
+    _dpadGroup.hidden = YES;  // floating: hidden until the thumb lands
+    _dpadGroup.userInteractionEnabled = NO;
+    [self addSubview:_dpadGroup];
+    [self addEditGestures:_dpadGroup];
+
+    _dpadUp = [self dpadVisualButton:@"▲" mask:ZELDAInputUp identifier:@"D_U"];
+    _dpadDown = [self dpadVisualButton:@"▼" mask:ZELDAInputDown identifier:@"D_D"];
+    _dpadLeft = [self dpadVisualButton:@"◀" mask:ZELDAInputLeft identifier:@"D_L"];
+    _dpadRight = [self dpadVisualButton:@"▶" mask:ZELDAInputRight identifier:@"D_R"];
+
+    _gridView = [[ZELDAGridView alloc] initWithFrame:CGRectZero];
+    _gridView.hidden = YES;
+    [self addSubview:_gridView];
+
+    _menuButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_menuButton setTitle:@"⋯" forState:UIControlStateNormal];
+    _menuButton.titleLabel.font = [UIFont systemFontOfSize:26.0 weight:UIFontWeightBold];
+    [_menuButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    _menuButton.backgroundColor = [UIColor colorWithWhite:0.15 alpha:0.6];
+    _menuButton.layer.cornerRadius = 20.0;
+    _menuButton.accessibilityLabel = @"Menu";
+    [_menuButton addTarget:self action:@selector(noteTouchActivity) forControlEvents:UIControlEventTouchDown];
+    [self addSubview:_menuButton];
+
+    [self buildEditorBar];
+    [self noteTouchActivity];
+}
+
+- (ZELDABubbleButton *)dpadVisualButton:(NSString *)label mask:(uint32_t)mask identifier:(NSString *)identifier {
+    ZELDABubbleButton *button = [ZELDABubbleButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:label forState:UIControlStateNormal];
+    [button setTitleColor:[ZELDALook titleColorForInputMask:mask] forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:18.0 weight:UIFontWeightBold];
+    button.backgroundColor = [ZELDALook fillColorForInputMask:mask];
+    button.layer.borderWidth = 2.0;
+    button.layer.borderColor = [ZELDALook colorNavy].CGColor;
+    button.accessibilityLabel = label;
+    button.accessibilityIdentifier = identifier;
+    button.userInteractionEnabled = NO;  // visual only; the overlay tracks the D-pad
+    [_dpadGroup addSubview:button];
+    return button;
+}
+
+- (ZELDABubbleButton *)buttonWithMask:(uint32_t)mask {
+    for (ZELDABubbleButton *button in _buttons)
+        if ([button.accessibilityIdentifier isEqualToString:[self identifierForMask:mask]])
+            return button;
+    return nil;
+}
+
+- (NSString *)identifierForMask:(uint32_t)mask {
+    if (mask == ZELDAInputA) return @"A";
+    if (mask == ZELDAInputB) return @"B";
+    if (mask == ZELDAInputX) return @"X";
+    if (mask == ZELDAInputY) return @"Y";
+    if (mask == ZELDAInputStart) return @"Start";
+    if (mask == ZELDAInputSelect) return @"Select";
+    if (mask == ZELDAInputL) return @"L";
+    if (mask == ZELDAInputR) return @"R";
+    return @"";
+}
+
+// ---------------------------------------------------------------- editor bar
+
+- (UIButton *)editorBarButton:(NSString *)title action:(SEL)action {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
+    [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    button.backgroundColor = [UIColor colorWithWhite:0.25 alpha:0.9];
+    button.layer.cornerRadius = 8.0;
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    [_editorBar addSubview:button];
+    return button;
+}
+
+- (void)buildEditorBar {
+    _editorBar = [[UIView alloc] initWithFrame:CGRectZero];
+    _editorBar.backgroundColor = [UIColor colorWithWhite:0.1 alpha:0.92];
+    _editorBar.layer.cornerRadius = 12.0;
+    _editorBar.hidden = YES;
+    [self addSubview:_editorBar];
+
+    _editorHint = [[UILabel alloc] initWithFrame:CGRectZero];
+    _editorHint.text = @"Drag to move · pinch to resize · trash removes · + restores";
+    _editorHint.textColor = UIColor.whiteColor;
+    _editorHint.font = [UIFont systemFontOfSize:13.0];
+    _editorHint.textAlignment = NSTextAlignmentCenter;
+    [_editorBar addSubview:_editorHint];
+
+    _sizeSlider = [[UISlider alloc] initWithFrame:CGRectZero];
+    _sizeSlider.minimumValue = (float)kMinScale;
+    _sizeSlider.maximumValue = (float)kMaxScale;
+    _sizeSlider.value = 1.0f;
+    _sizeSlider.enabled = NO;
+    [_sizeSlider addTarget:self action:@selector(selectedSizeChanged:) forControlEvents:UIControlEventValueChanged];
+    [_editorBar addSubview:_sizeSlider];
+
+    _opacitySlider = [[UISlider alloc] initWithFrame:CGRectZero];
+    _opacitySlider.minimumValue = 0.15f;
+    _opacitySlider.maximumValue = 1.0f;
+    _opacitySlider.value = (float)self.settings.opacity;
+    [_opacitySlider addTarget:self action:@selector(opacityChanged:) forControlEvents:UIControlEventValueChanged];
+    [_editorBar addSubview:_opacitySlider];
+
+    _fixedDPadSwitch = [[UISwitch alloc] initWithFrame:CGRectZero];
+    _fixedDPadSwitch.on = self.settings.fixedDPad;
+    [_fixedDPadSwitch addTarget:self action:@selector(fixedDPadChanged:) forControlEvents:UIControlEventValueChanged];
+    [_editorBar addSubview:_fixedDPadSwitch];
+
+    UILabel *sizeLabel = [self editorBarLabel:@"Size"];
+    UILabel *opacityLabel = [self editorBarLabel:@"Opacity"];
+    UILabel *fixedLabel = [self editorBarLabel:@"Fixed D-pad"];
+    [self layoutEditorBarLabels:sizeLabel opacityLabel:opacityLabel fixedLabel:fixedLabel];
+
+    [self editorBarButton:@"Done" action:@selector(editorDone)];
+    [self editorBarButton:@"🗑 Remove" action:@selector(removeSelectedControl)];
+    [self editorBarButton:@"+ Restore" action:@selector(restoreRemovedControls)];
+    [self editorBarButton:@"Grid" action:@selector(toggleEditorGrid)];
+    [self editorBarButton:@"↺ Reset" action:@selector(resetLayout)];
+}
+
+- (UILabel *)editorBarLabel:(NSString *)text {
+    UILabel *label = [[UILabel alloc] initWithFrame:CGRectZero];
+    label.text = text;
+    label.textColor = UIColor.whiteColor;
+    label.font = [UIFont systemFontOfSize:13.0];
+    [_editorBar addSubview:label];
+    return label;
+}
+
+- (void)layoutEditorBarLabels:(UILabel *)sizeLabel opacityLabel:(UILabel *)opacityLabel fixedLabel:(UILabel *)fixedLabel {
+    // Laid out in layoutSubviews via tags; kept simple: the bar arranges
+    // its subviews by type there.
+    sizeLabel.tag = 101;
+    opacityLabel.tag = 102;
+    fixedLabel.tag = 103;
+}
+
+// ---------------------------------------------------------------- input
+
+- (void)buttonDown:(ZELDABubbleButton *)button {
+    if (_editing)
+        return;
+    [self noteTouchActivity];
+    uint32_t mask = [self maskForIdentifier:button.accessibilityIdentifier];
+    _inputMask |= mask;
+    button.transform = CGAffineTransformMakeScale(0.92, 0.92);
+}
+
+- (void)buttonUp:(ZELDABubbleButton *)button {
+    if (_editing)
+        return;
+    uint32_t mask = [self maskForIdentifier:button.accessibilityIdentifier];
+    _inputMask &= ~mask;
+    button.transform = CGAffineTransformIdentity;
+}
+
+- (uint32_t)maskForIdentifier:(NSString *)identifier {
+    if ([identifier isEqualToString:@"A"]) return ZELDAInputA;
+    if ([identifier isEqualToString:@"B"]) return ZELDAInputB;
+    if ([identifier isEqualToString:@"X"]) return ZELDAInputX;
+    if ([identifier isEqualToString:@"Y"]) return ZELDAInputY;
+    if ([identifier isEqualToString:@"Start"]) return ZELDAInputStart;
+    if ([identifier isEqualToString:@"Select"]) return ZELDAInputSelect;
+    if ([identifier isEqualToString:@"L"]) return ZELDAInputL;
+    if ([identifier isEqualToString:@"R"]) return ZELDAInputR;
+    return 0;
+}
+
+- (void)clearTouchInput {
+    _inputMask = 0;
+    _dpadTouch = nil;
+    [self setDPadDirections:0];
+    for (ZELDABubbleButton *button in _buttons)
+        button.transform = CGAffineTransformIdentity;
+    if (!self.settings.fixedDPad && !_editing)
+        _dpadGroup.hidden = YES;
+}
+
+- (void)setDPadDirections:(uint32_t)directions {
+    _inputMask = (_inputMask & ~ZELDAInputDirections) | directions;
+    _dpadUp.highlighted = (directions & ZELDAInputUp) != 0;
+    _dpadDown.highlighted = (directions & ZELDAInputDown) != 0;
+    _dpadLeft.highlighted = (directions & ZELDAInputLeft) != 0;
+    _dpadRight.highlighted = (directions & ZELDAInputRight) != 0;
+}
+
+// 8-way sector from a displacement off the D-pad centre. UIKit y is
+// down, so up is -dy; sectors are 45° wide, rotated 22.5°.
+- (uint32_t)directionsForVector:(CGPoint)v {
+    if (hypot(v.x, v.y) < kDPadDeadZone)
+        return 0;
+    double angle = atan2(-v.y, v.x) * 180.0 / M_PI;  // 0 = right, 90 = up
+    int sector = (int)lround(angle / 45.0);
+    sector = ((sector % 8) + 8) % 8;
+    switch (sector) {
+        case 0: return ZELDAInputRight;
+        case 1: return ZELDAInputUp | ZELDAInputRight;
+        case 2: return ZELDAInputUp;
+        case 3: return ZELDAInputUp | ZELDAInputLeft;
+        case 4: return ZELDAInputLeft;
+        case 5: return ZELDAInputDown | ZELDAInputLeft;
+        case 6: return ZELDAInputDown;
+        case 7: return ZELDAInputDown | ZELDAInputRight;
+    }
+    return 0;
+}
+
+- (void)updateDPadForTouch:(UITouch *)touch {
+    CGPoint p = [touch locationInView:self];
+    [self setDPadDirections:[self directionsForVector:CGPointMake(p.x - _dpadCenter.x, p.y - _dpadCenter.y)]];
+}
+
+// ---------------------------------------------------------------- touch routing
+
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    if (_editing)
+        return hit;
+    if (hit != self)
+        return hit;  // a button, the menu button, or the editor bar
+    // Empty space: the left half (and the fixed D-pad's bounds) belong to
+    // the D-pad; the right half passes through to the game view.
+    if (point.x < CGRectGetMidX(self.bounds) || CGRectContainsPoint(_dpadGroup.frame, point))
+        return self;
+    return nil;
+}
+
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    if (_editing)
+        return;
+    [self noteTouchActivity];
+    for (UITouch *touch in touches) {
+        if (_dpadTouch != nil)
+            break;
+        CGPoint p = [touch locationInView:self];
+        BOOL track = NO;
+        if (self.settings.fixedDPad) {
+            // Fixed: only touches inside the pinned D-pad steer it.
+            track = CGRectContainsPoint(_dpadGroup.frame, p);
+        } else {
+            // Floating: any touch on the left half summons the D-pad.
+            track = p.x < CGRectGetMidX(self.bounds);
+        }
+        if (!track)
+            continue;
+        _dpadTouch = touch;
+        if (!self.settings.fixedDPad) {
+            // Floating: the D-pad appears where the thumb landed.
+            _dpadCenter = p;
+            CGFloat hw = _dpadGroup.bounds.size.width * 0.5;
+            CGFloat hh = _dpadGroup.bounds.size.height * 0.5;
+            CGRect safe = [self safeArea];
+            _dpadGroup.center = CGPointMake(
+                MAX(CGRectGetMinX(safe) + hw, MIN(CGRectGetMaxX(safe) - hw, p.x)),
+                MAX(CGRectGetMinY(safe) + hh, MIN(CGRectGetMaxY(safe) - hh, p.y)));
+            _dpadGroup.hidden = NO;
+            [self layoutDPadButtons];
+        } else {
+            _dpadCenter = _dpadGroup.center;
+        }
+        [self updateDPadForTouch:touch];
+    }
+}
+
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    if (_editing)
+        return;
+    for (UITouch *touch in touches) {
+        if (touch == _dpadTouch) {
+            [self noteTouchActivity];
+            [self updateDPadForTouch:touch];
+        }
+    }
+}
+
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    [self endDPadTouches:touches];
+}
+
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    [self endDPadTouches:touches];
+}
+
+- (void)endDPadTouches:(NSSet<UITouch *> *)touches {
+    if (_editing)
+        return;
+    for (UITouch *touch in touches) {
+        if (touch == _dpadTouch) {
+            _dpadTouch = nil;
+            [self setDPadDirections:0];
+            if (!self.settings.fixedDPad)
+                _dpadGroup.hidden = YES;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- layout
+
+- (CGRect)safeArea {
+    UIEdgeInsets insets = self.safeAreaInsets;
+    return UIEdgeInsetsInsetRect(self.bounds, insets);
+}
+
+// Sparse persistence: a control with no saved position keeps its
+// form-factor default, and a saved centre is clamped into the safe area.
+- (void)place:(UIView *)control identifier:(NSString *)identifier defaultFrame:(CGRect)frame {
+    double savedScale = [self.settings savedScaleForIdentifier:identifier];
+    double individual = savedScale != 0 ? MAX(kMinScale, MIN(kMaxScale, savedScale)) : 1.0;
+    control.bounds = CGRectMake(0, 0, frame.size.width * individual, frame.size.height * individual);
+    NSString *saved = [self.settings savedOriginForIdentifier:identifier];
+    CGRect safe = [self safeArea];
+    CGPoint center = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
+    if (saved != nil) {
+        CGPoint n = CGPointFromString(saved);
+        center = CGPointMake(CGRectGetMinX(safe) + MAX(0.0, MIN(1.0, n.x)) * safe.size.width,
+                             CGRectGetMinY(safe) + MAX(0.0, MIN(1.0, n.y)) * safe.size.height);
+    }
+    CGFloat hw = MIN(control.bounds.size.width * 0.5, safe.size.width * 0.5);
+    CGFloat hh = MIN(control.bounds.size.height * 0.5, safe.size.height * 0.5);
+    center.x = MAX(CGRectGetMinX(safe) + hw, MIN(CGRectGetMaxX(safe) - hw, center.x));
+    center.y = MAX(CGRectGetMinY(safe) + hh, MIN(CGRectGetMaxY(safe) - hh, center.y));
+    control.center = center;
+}
+
+- (void)layoutDPadButtons {
+    CGFloat cell = _dpadGroup.bounds.size.width / 3.0;
+    CGPoint c = _dpadGroup.center;
+    const struct { ZELDABubbleButton *button; CGFloat x, y; } cells[] = {
+        {_dpadUp, 0, -1}, {_dpadDown, 0, 1}, {_dpadLeft, -1, 0}, {_dpadRight, 1, 0},
+    };
+    for (const auto &cellInfo : cells) {
+        cellInfo.button.bounds = CGRectMake(0, 0, cell, cell);
+        cellInfo.button.center = CGPointMake(c.x + cellInfo.x * cell, c.y + cellInfo.y * cell);
+    }
+    for (ZELDABubbleButton *button in @[_dpadUp, _dpadDown, _dpadLeft, _dpadRight])
+        button.layer.cornerRadius = cell * 0.5;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGRect safe = [self safeArea];
+    CGFloat w = safe.size.width, h = safe.size.height;
+    (void)w; (void)h;
+    // Defaults are landscape positions (the game screen is landscape).
+    // Sizes are in points; the per-control saved scale multiplies them.
+    [self place:[self buttonWithMask:ZELDAInputA] identifier:@"A"
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.905, 0.72, 64, 64)];
+    [self place:[self buttonWithMask:ZELDAInputB] identifier:@"B"
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.825, 0.83, 56, 56)];
+    [self place:[self buttonWithMask:ZELDAInputX] identifier:@"X"
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.875, 0.55, 52, 52)];
+    [self place:[self buttonWithMask:ZELDAInputY] identifier:@"Y"
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.795, 0.63, 52, 52)];
+    [self place:[self buttonWithMask:ZELDAInputStart] identifier:@"Start"
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.56, 0.93, 72, 30)];
+    [self place:[self buttonWithMask:ZELDAInputSelect] identifier:@"Select"
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.44, 0.93, 72, 30)];
+    [self place:[self buttonWithMask:ZELDAInputL] identifier:@"L"
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.06, 0.07, 56, 28)];
+    [self place:[self buttonWithMask:ZELDAInputR] identifier:@"R"
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.94, 0.07, 56, 28)];
+    // Don't re-place the D-pad mid-touch: in floating mode its position
+    // is the thumb's landing spot, not its saved/default spot.
+    if (_dpadTouch == nil)
+        [self place:_dpadGroup identifier:@"DPad"
+            defaultFrame:FrameAtNormalizedCenter(safe, 0.10, 0.68, 132, 132)];
+    [self layoutDPadButtons];
+
+    for (ZELDABubbleButton *button in _buttons)
+        button.layer.cornerRadius = MIN(button.bounds.size.width, button.bounds.size.height) * 0.5;
+
+    _gridView.frame = self.bounds;
+    _menuButton.frame = CGRectMake(CGRectGetMaxX(safe) - 40.0 - 12.0, CGRectGetMinY(safe) + 12.0, 40.0, 40.0);
+    CGFloat editorWidth = MIN(560.0, CGRectGetWidth(safe) - 24.0);
+    _editorBar.frame = CGRectMake(CGRectGetMidX(safe) - editorWidth * 0.5,
+                                  CGRectGetMaxY(safe) - 132.0, editorWidth, 120.0);
+    [self layoutEditorBar];
+    // The floating D-pad follows its touch; the fixed one follows its place.
+    if (_dpadTouch == nil) {
+        if (self.settings.fixedDPad)
+            _dpadCenter = _dpadGroup.center;
+        else if (!_editing)
+            _dpadGroup.hidden = YES;
+    }
+    [self updateAppearance];
+}
+
+- (void)layoutEditorBar {
+    CGFloat pad = 10.0;
+    CGFloat bw = (_editorBar.bounds.size.width - pad * 2 - 4 * 8.0) / 5.0;
+    CGFloat y = pad;
+    NSArray<UIButton *> *barButtons = [self editorBarButtons];
+    for (NSUInteger i = 0; i < barButtons.count; i++) {
+        barButtons[i].frame = CGRectMake(pad + i * (bw + 8.0), y, bw, 30.0);
+    }
+    // Row 2: Size slider, Opacity slider, Fixed D-pad switch.
+    CGFloat row2 = y + 38.0;
+    CGFloat labelW = 52.0, sliderW = 120.0;
+    UILabel *sizeLabel = [self editorBarLabelWithTag:101];
+    UILabel *opacityLabel = [self editorBarLabelWithTag:102];
+    UILabel *fixedLabel = [self editorBarLabelWithTag:103];
+    sizeLabel.frame = CGRectMake(pad, row2, labelW, 28.0);
+    _sizeSlider.frame = CGRectMake(pad + labelW, row2, sliderW, 28.0);
+    opacityLabel.frame = CGRectMake(pad + labelW + sliderW + 12.0, row2, labelW + 8.0, 28.0);
+    _opacitySlider.frame = CGRectMake(pad + labelW * 2 + sliderW + 20.0, row2, sliderW, 28.0);
+    fixedLabel.frame = CGRectMake(pad, row2 + 30.0, 92.0, 28.0);
+    _fixedDPadSwitch.frame = CGRectMake(pad + 96.0, row2 + 30.0, 51.0, 28.0);
+    _editorHint.frame = CGRectMake(pad + 160.0, row2 + 30.0,
+                                   _editorBar.bounds.size.width - pad - 160.0, 28.0);
+}
+
+- (NSArray<UIButton *> *)editorBarButtons {
+    NSMutableArray<UIButton *> *found = [NSMutableArray array];
+    for (UIView *v in _editorBar.subviews)
+        if ([v isKindOfClass:UIButton.class])
+            [found addObject:(UIButton *)v];
+    return found;
+}
+
+- (UILabel *)editorBarLabelWithTag:(NSInteger)tag {
+    for (UIView *v in _editorBar.subviews)
+        if ([v isKindOfClass:UILabel.class] && v.tag == tag)
+            return (UILabel *)v;
+    return nil;
+}
+
+// ---------------------------------------------------------------- appearance
+
+- (BOOL)isDPadButton:(UIView *)view {
+    return view == _dpadUp || view == _dpadDown || view == _dpadLeft || view == _dpadRight;
+}
+
+- (void)updateAppearance {
+    CGFloat alpha = _editing ? 1.0 : self.settings.opacity;
+    NSSet<NSString *> *removed = [self.settings removedIdentifiers];
+    for (UIView *control in [self gameplayControls]) {
+        BOOL extraHidden = NO;
+        if (control.accessibilityIdentifier.length > 0 && [removed containsObject:control.accessibilityIdentifier])
+            extraHidden = YES;
+        control.hidden = extraHidden;
+        // Face buttons stay interactive; the D-pad's four triangles are
+        // visual only — the overlay tracks the D-pad touch itself, so
+        // they must never intercept a touch.
+        if (![self isDPadButton:control])
+            control.userInteractionEnabled = !control.hidden;
+        control.alpha = alpha;
+        UIColor *border = [UIColor colorWithWhite:1.0 alpha:0.68];
+        CGFloat width = 2.0;
+        if (_editing && ![self isDPadButton:control]) {
+            border = control == _selected ? [UIColor colorWithRed:0.20 green:0.78 blue:1.0 alpha:1.0]
+                                          : [UIColor colorWithRed:1.0 green:0.78 blue:0.20 alpha:0.95];
+            width = control == _selected ? 4.0 : 3.0;
+        } else if (!_editing && [control isKindOfClass:ZELDABubbleButton.class]) {
+            // The reference's bubble buttons have a navy rim (NAVY 1B2A4A).
+            border = [ZELDALook colorNavy];
+        }
+        control.layer.borderColor = border.CGColor;
+        control.layer.borderWidth = width;
+    }
+    BOOL showGroup = _editing || self.settings.fixedDPad || _dpadTouch != nil;
+    _dpadGroup.hidden = !showGroup || [removed containsObject:_dpadGroup.accessibilityIdentifier];
+    _dpadGroup.userInteractionEnabled = _editing;
+    _dpadGroup.layer.borderColor = (_selected == _dpadGroup
+        ? [UIColor colorWithRed:0.20 green:0.78 blue:1.0 alpha:1.0]
+        : [UIColor colorWithRed:1.0 green:0.78 blue:0.20 alpha:0.95]).CGColor;
+    _dpadGroup.layer.borderWidth = _editing ? (_selected == _dpadGroup ? 4.0 : 3.0) : 0.0;
+    _gridView.hidden = !_editing || !self.settings.editorGrid;
+    _editorBar.hidden = !_editing;
+    _menuButton.alpha = _editing || _menuOpen ? 1.0 : _menuButton.alpha;
+}
+
+- (NSArray<UIView *> *)gameplayControls {
+    NSMutableArray<UIView *> *controls = [NSMutableArray arrayWithArray:_buttons];
+    [controls addObjectsFromArray:@[_dpadUp, _dpadDown, _dpadLeft, _dpadRight]];
+    return controls;
+}
+
+// ---------------------------------------------------------------- editing
+
+- (void)setEditing:(BOOL)editing {
+    [self setEditing:editing animated:NO];
+}
+
+- (void)setEditing:(BOOL)editing animated:(BOOL)animated {
+    if (_editing == editing)
+        return;
+    _editing = editing;
+    [self setEditGesturesEnabled:editing];
+    if (editing) {
+        [self clearTouchInput];
+        _selected = nil;
+        _sizeSlider.enabled = NO;
+        _sizeSlider.value = 1.0f;
+        _opacitySlider.value = (float)self.settings.opacity;
+        _fixedDPadSwitch.on = self.settings.fixedDPad;
+        _editorHint.text = @"Drag to move · pinch to resize · trash removes · + restores";
+    }
+    [self setNeedsLayout];
+    [self updateAppearance];
+}
+
+- (void)editorDone {
+    [self setEditing:NO];
+}
+
+- (void)addEditGestures:(UIView *)view {
+    UIPanGestureRecognizer *drag = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragged:)];
+    drag.maximumNumberOfTouches = 1;  // a second finger is a pinch, not a drag
+    drag.enabled = NO;
+    [view addGestureRecognizer:drag];
+    UIPinchGestureRecognizer *pinch = [[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(pinched:)];
+    pinch.enabled = NO;
+    [view addGestureRecognizer:pinch];
+    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped:)];
+    tap.enabled = NO;
+    [view addGestureRecognizer:tap];
+}
+
+- (void)setEditGesturesEnabled:(BOOL)enabled {
+    for (UIView *control in [self gameplayControls]) {
+        for (UIGestureRecognizer *g in control.gestureRecognizers)
+            g.enabled = enabled;
+    }
+    for (UIGestureRecognizer *g in _dpadGroup.gestureRecognizers)
+        g.enabled = enabled;
+}
+
+- (void)dragged:(UIPanGestureRecognizer *)drag {
+    UIView *control = drag.view;
+    if (!_editing || control == nil)
+        return;
+    CGRect safe = [self safeArea];
+    if (drag.state == UIGestureRecognizerStateBegan) {
+        [self select:control];
+    }
+    if (drag.state == UIGestureRecognizerStateChanged) {
+        CGPoint t = [drag translationInView:self];
+        CGPoint c = control.center;
+        c.x += t.x;
+        c.y += t.y;
+        CGFloat hw = MIN(control.bounds.size.width * 0.5, safe.size.width * 0.5);
+        CGFloat hh = MIN(control.bounds.size.height * 0.5, safe.size.height * 0.5);
+        c.x = MAX(CGRectGetMinX(safe) + hw, MIN(CGRectGetMaxX(safe) - hw, c.x));
+        c.y = MAX(CGRectGetMinY(safe) + hh, MIN(CGRectGetMaxY(safe) - hh, c.y));
+        control.center = c;
+        [drag setTranslation:CGPointZero inView:self];
+        if (control == _dpadGroup)
+            [self layoutDPadButtons];
+    }
+    if (drag.state == UIGestureRecognizerStateEnded || drag.state == UIGestureRecognizerStateCancelled) {
+        // Snap to the grid (0.025 normalised steps) before saving.
+        CGPoint c = control.center;
+        CGFloat hw = MIN(control.bounds.size.width * 0.5, safe.size.width * 0.5);
+        CGFloat hh = MIN(control.bounds.size.height * 0.5, safe.size.height * 0.5);
+        CGPoint n = CGPointMake((c.x - CGRectGetMinX(safe)) / safe.size.width,
+                                (c.y - CGRectGetMinY(safe)) / safe.size.height);
+        n.x = round(n.x / kSnapStep) * kSnapStep;
+        n.y = round(n.y / kSnapStep) * kSnapStep;
+        c = CGPointMake(CGRectGetMinX(safe) + MAX(0.0, MIN(1.0, n.x)) * safe.size.width,
+                        CGRectGetMinY(safe) + MAX(0.0, MIN(1.0, n.y)) * safe.size.height);
+        c.x = MAX(CGRectGetMinX(safe) + hw, MIN(CGRectGetMaxX(safe) - hw, c.x));
+        c.y = MAX(CGRectGetMinY(safe) + hh, MIN(CGRectGetMaxY(safe) - hh, c.y));
+        control.center = c;
+        if (control == _dpadGroup)
+            [self layoutDPadButtons];
+        NSString *identifier = control.accessibilityIdentifier;
+        if (identifier.length == 0 || safe.size.width <= 0 || safe.size.height <= 0)
+            return;
+        [self.settings saveOrigin:CGPointMake((c.x - CGRectGetMinX(safe)) / safe.size.width,
+                                              (c.y - CGRectGetMinY(safe)) / safe.size.height)
+                    forIdentifier:identifier];
+    }
+}
+
+- (void)tapped:(UITapGestureRecognizer *)tap {
+    if (tap.state == UIGestureRecognizerStateEnded)
+        [self select:tap.view];
+}
+
+- (void)select:(UIView *)control {
+    if (!_editing || control.accessibilityIdentifier.length == 0)
+        return;
+    _selected = control;
+    double scale = [self.settings savedScaleForIdentifier:control.accessibilityIdentifier];
+    _sizeSlider.value = scale != 0 ? (float)scale : 1.0f;
+    _sizeSlider.enabled = YES;
+    _editorHint.text = [NSString stringWithFormat:@"%@ size", control.accessibilityLabel];
+    [self updateAppearance];
+}
+
+- (void)selectedSizeChanged:(UISlider *)slider {
+    NSString *identifier = _selected.accessibilityIdentifier;
+    if (!_editing || identifier.length == 0)
+        return;
+    [self.settings saveScale:slider.value forIdentifier:identifier];
+    [self setNeedsLayout];
+}
+
+// Pinch to resize: two fingers on the selected control scale it
+// (0.6–1.75, the same range as the size slider), saved continuously.
+- (void)pinched:(UIPinchGestureRecognizer *)pinch {
+    UIView *control = pinch.view;
+    if (!_editing || control == nil)
+        return;
+    if (pinch.state == UIGestureRecognizerStateBegan) {
+        [self select:control];
+        _pinchStartScale = _sizeSlider.value;
+    }
+    if (pinch.state == UIGestureRecognizerStateChanged) {
+        _sizeSlider.value = MAX((float)kMinScale, MIN((float)kMaxScale, (float)(_pinchStartScale * pinch.scale)));
+        [self selectedSizeChanged:_sizeSlider];
+    }
+}
+
+// The editor's trash button: hides the selected control until + brings
+// it back. The D-pad is one object in the editor, so removing it removes
+// its four buttons as well.
+- (void)removeSelectedControl {
+    if (!_editing || _selected == nil)
+        return;
+    [self.settings addRemovedIdentifier:_selected.accessibilityIdentifier];
+    if (_selected == _dpadGroup) {
+        for (ZELDABubbleButton *button in @[_dpadUp, _dpadDown, _dpadLeft, _dpadRight])
+            [self.settings addRemovedIdentifier:button.accessibilityIdentifier];
+    }
+    _selected = nil;
+    _sizeSlider.enabled = NO;
+    [self updateAppearance];
+}
+
+- (void)restoreRemovedControls {
+    if (!_editing)
+        return;
+    [self.settings restoreRemovedIdentifiers];
+    [self updateAppearance];
+}
+
+- (void)toggleEditorGrid {
+    if (!_editing)
+        return;
+    self.settings.editorGrid = !self.settings.editorGrid;
+    [self updateAppearance];
+}
+
+- (void)resetLayout {
+    if (!_editing)
+        return;
+    [self.settings resetLayout];
+    _selected = nil;
+    _sizeSlider.enabled = NO;
+    [self setNeedsLayout];
+}
+
+- (void)opacityChanged:(UISlider *)slider {
+    self.settings.opacity = slider.value;
+    [self updateAppearance];
+}
+
+- (void)fixedDPadChanged:(UISwitch *)toggle {
+    self.settings.fixedDPad = toggle.on;
+    [self clearTouchInput];
+    [self setNeedsLayout];
+}
+
+// ---------------------------------------------------------------- menu fade
+
+- (void)setMenuOpen:(BOOL)open {
+    _menuOpen = open;
+    if (open) {
+        [_menuFadeTimer invalidate];
+        _menuFadeTimer = nil;
+        _menuButton.alpha = 1.0;
+    } else {
+        [self noteTouchActivity];
+    }
+}
+
+- (void)noteTouchActivity {
+    if (_menuOpen || _editing) {
+        _menuButton.alpha = 1.0;
+        return;
+    }
+    [_menuFadeTimer invalidate];
+    _menuButton.alpha = 1.0;
+    __weak typeof(self) weakSelf = self;
+    _menuFadeTimer = [NSTimer scheduledTimerWithTimeInterval:kMenuFadeDelay repeats:NO block:^(NSTimer *timer) {
+        [UIView animateWithDuration:0.4 animations:^{
+            weakSelf.menuButton.alpha = kMenuFadedAlpha;
+        }];
+    }];
+}
+
+@end
