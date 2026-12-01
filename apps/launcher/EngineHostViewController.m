@@ -10,6 +10,7 @@
 #import "zelda_alttp_host.h"
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <simd/simd.h>
 
 static NSString *const kMetalShaderSource =
     @"#include <metal_stdlib>\n"
