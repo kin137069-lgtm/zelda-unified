@@ -12,6 +12,7 @@
 #import "zelda_alttp_host.h"
 #import "zelda2_host.h"
 #import "earthbound_host.h"
+#import "gt_host.h"
 #import <AVFoundation/AVFoundation.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -92,6 +93,9 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
     // newest published frame across ticks.
     BOOL _isTMC;
     uint64_t _tmcSequence;
+    // GT Advance 2 (host-stepped over the runtime's TCP seam, like
+    // EarthBound): the frame geometry is the GBA's 240x160.
+    BOOL _isGT2;
     // Sound: AVAudioEngine drives the engine's SPC audio
     // (zelda_alttp_render_audio) from a source node. The audio-only SDL
     // path played silent on device (its device starts paused and only
@@ -108,14 +112,22 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
     return [self.game.gameId isEqualToString:@"earthbound"];
 }
 
+- (BOOL)isGT2 {
+    return [self.game.gameId isEqualToString:@"gt2"];
+}
+
 - (instancetype)initWithGame:(ZELDAGame *)game {
     if ((self = [super init])) {
         _game = game;
         _isZelda2 = [game.gameId isEqualToString:@"zelda2"];
         _isTMC = [game.gameId isEqualToString:@"tmc"];
+        _isGT2 = [game.gameId isEqualToString:@"gt2"];
         if (_isTMC) {
             _frameWidth = TMC_FRAME_WIDTH;
             _frameHeight = TMC_FRAME_HEIGHT;
+        } else if (_isGT2) {
+            _frameWidth = GT_FRAME_WIDTH;
+            _frameHeight = GT_FRAME_HEIGHT;
         } else if (_isZelda2) {
             _frameWidth = ZELDA2_FRAME_WIDTH;
             _frameHeight = ZELDA2_FRAME_HEIGHT;
@@ -295,6 +307,10 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         [self startTMCEngine];
         return;
     }
+    if ([self isGT2]) {
+        [self startGT2Engine];
+        return;
+    }
     NSFileManager *fm = [NSFileManager defaultManager];
     NSString *dataDir = [self.game dataDirectory];
     NSError *error = nil;
@@ -385,6 +401,39 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
     [self startDisplayLink];
 }
 
+// GT Advance 2: host-stepped over the runtime's TCP seam (see
+// gt_host.h), like EarthBound — one gt_step per display tick, audio
+// through gt_render_audio at 65,536 Hz. Stop-on-quit lifecycle:
+// park destroys the session (gt_stop flushes the EEPROM save and
+// quits the game thread), and relaunch starts fresh from the kept
+// ROM + save, back at the title screen.
+- (void)startGT2Engine {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *dataDir = [self.game dataDirectory];
+    NSError *error = nil;
+    [fm createDirectoryAtPath:dataDir withIntermediateDirectories:YES attributes:nil error:&error];
+    NSString *romPath = [self.game dataFilePath];
+    if (romPath == nil) {
+        [self showFatalError:@"No game file imported yet."];
+        return;
+    }
+    // The EEPROM save lives in the game's own folder
+    // (Documents/gt2/gt2.sav); the runtime's player-owned state
+    // (config, diagnostics) goes under the same folder.
+    NSString *savePath = [dataDir stringByAppendingPathComponent:@"gt2.sav"];
+    char errbuf[256] = {0};
+    [self activateAudioSession];
+    if (gt_start(romPath.UTF8String, savePath.UTF8String, dataDir.UTF8String,
+                 errbuf, sizeof(errbuf)) != 0) {
+        [self showFatalError:[NSString stringWithFormat:@"Could not start the game: %s", errbuf]];
+        return;
+    }
+    _engineStarted = YES;
+    _engineParked = NO;
+    [self startAudioEngine];
+    [self startDisplayLink];
+}
+
 // ---------------------------------------------------------------- audio
 // The engine's SPC audio, driven from AVAudioEngine (see
 // zelda_alttp_render_audio in zelda_alttp_host.h). The format matches
@@ -396,10 +445,12 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
 
 - (void)startAudioEngine {
     // The DSP rate is per game: ALTTP's SPC audio runs at 44100 Hz,
-    // EarthBound's at 32000 Hz. Switching games in one process
-    // rebuilds the engine at the other rate; the render block below
-    // is built for the game that owns this engine instance.
-    double rate = [self isEarthBound] ? (double)EARTHBOUND_AUDIO_SAMPLE_RATE : 44100.0;
+    // EarthBound's at 32000 Hz, GT Advance 2's mono mixer at 65536 Hz.
+    // Switching games in one process rebuilds the engine at the other
+    // rate; the render block below is built for the game that owns
+    // this engine instance.
+    double rate = [self isEarthBound] ? (double)EARTHBOUND_AUDIO_SAMPLE_RATE
+                  : [self isGT2] ? (double)GT_AUDIO_SAMPLE_RATE : 44100.0;
     if (_audioEngineRunning && _audioSampleRate == rate)
         return;
     if (_audioEngine != nil && _audioSampleRate != rate)
@@ -419,6 +470,7 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         // retain cycle on the real-time thread).
         BOOL isZelda2 = _isZelda2;
         BOOL isEB = [self isEarthBound];
+        BOOL isGT = [self isGT2];
         AVAudioSourceNode *node = [[AVAudioSourceNode alloc] initWithFormat:format
                                                                  renderBlock:^OSStatus(BOOL *isSilence,
                                                                                        const AudioTimeStamp *timestamp,
@@ -432,6 +484,9 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
             if (isEB)
                 earthbound_render_audio((int16_t *)outputData->mBuffers[0].mData,
                                         (int)frameCount, 2);
+            else if (isGT)
+                gt_render_audio((int16_t *)outputData->mBuffers[0].mData,
+                                (int)frameCount, 2);
             else if (isZelda2)
                 zelda2_render_audio((int16_t *)outputData->mBuffers[0].mData,
                                     (int)frameCount, 2);
@@ -493,6 +548,14 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         [self startEngine];
         return;
     }
+    if ([self isGT2]) {
+        // Same stop-on-quit shape as EarthBound: the session was
+        // destroyed on park (gt_stop flushes the save and quits the
+        // game thread); relaunch starts fresh from the kept ROM +
+        // save, back at the title screen.
+        [self startEngine];
+        return;
+    }
     if (_isTMC) {
         // A parked TMC engine resumes in place (paused, exact spot) —
         // no reset. The game thread is still resident; unpause it and
@@ -538,6 +601,8 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
     if (_engineStarted) {
         if ([self isEarthBound])
             earthbound_stop();  // saves SRAM, destroys the session
+        else if ([self isGT2])
+            gt_stop();  // flushes the EEPROM save, destroys the session
         else if (_isZelda2)
             zelda2_stop();  // saves SRAM, silences audio
         else
@@ -580,6 +645,23 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
             [self showFatalError:[NSString stringWithFormat:@"The game stopped: %s", errbuf]];
             return;
         }
+    } else if ([self isGT2]) {
+        char errbuf[256] = {0};
+        int stepped = gt_step((uint32_t)_overlay.inputMask, _framebuffer,
+                              GT_FRAME_WIDTH * GT_FRAME_BYTES_PER_PIXEL,
+                              errbuf, sizeof(errbuf));
+        if (stepped < 0) {
+            // Engine fault (lost connection to the game thread): the
+            // session is gone; park and show the error. A fault never
+            // corrupts a save (the save is only written on flush/quit,
+            // never mid-frame).
+            [self stopDisplayLink];
+            [self pauseAudioEngine];
+            [_overlay clearTouchInput];
+            _engineParked = YES;
+            [self showFatalError:[NSString stringWithFormat:@"The game stopped: %s", errbuf]];
+            return;
+        }
     } else if (_isZelda2) {
         zelda2_step(ZELDANESPadByte(_overlay.inputMask), _framebuffer,
                     _frameWidth * ZELDA2_FRAME_BYTES_PER_PIXEL);
@@ -592,7 +674,7 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
                       withBytes:_framebuffer
                     bytesPerRow:_frameWidth * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL];
     [self renderFrame];
-    if (_isZelda2 || [self isEarthBound])
+    if (_isZelda2 || [self isEarthBound] || [self isGT2])
         return;
     // Live item picture: Y shows the item Link has equipped. The
     // accessor reads one byte of engine RAM; the picture only swaps
@@ -662,6 +744,8 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
     [_overlay clearTouchInput];
     if ([self isEarthBound])
         earthbound_set_paused(true);
+    else if ([self isGT2])
+        gt_set_paused(true);
     else if (_isZelda2)
         zelda2_set_paused(true);
     else
@@ -679,6 +763,8 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
     }
     if ([self isEarthBound])
         earthbound_set_paused(false);
+    else if ([self isGT2])
+        gt_set_paused(false);
     else if (_isZelda2)
         zelda2_set_paused(false);
     else
@@ -698,6 +784,8 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
     }
     if ([self isEarthBound])
         earthbound_save_sram();
+    else if ([self isGT2])
+        gt_save();
     else if (_isZelda2)
         zelda2_save_sram();
     else

@@ -5,6 +5,7 @@
 #import "zelda_alttp_host.h"
 #import "zelda2_host.h"
 #import "earthbound_host.h"
+#import "gt_host.h"
 
 @implementation ZELDAGame
 
@@ -81,6 +82,10 @@
     }
     if ([self.gameId isEqualToString:@"earthbound"])
         return earthbound_validate_pack(path.UTF8String) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
+    // GT Advance 2: the ROM must be the USA dump (8,388,608 bytes,
+    // SHA-1 7a7c2a76…) before it ever starts.
+    if ([self.gameId isEqualToString:@"gt2"])
+        return gt_validate_rom(path.UTF8String, NULL, 0) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
     return ZELDAGameStatusNeedsFile;
 }
 
@@ -149,6 +154,14 @@
                           dataFileDescription:@"EarthBound (USA) (.sfc/.smc) — the app checks it and builds the game file on your phone"
                               engineAvailable:YES
                                     buttonSet:ZELDAPadButtonSetSNES],
+            [[ZELDAGame alloc] initWithGameId:@"gt2"
+                                        title:@"GT Advance 2: Rally Racing"
+                                       system:@"GBA"
+                                  systemColor:[UIColor colorWithRed:0.90 green:0.55 blue:0.15 alpha:1.0]
+                                 dataFileName:@"gtadvance2.gba"
+                          dataFileDescription:@"GT Advance 2 (USA) (.gba) — SHA-1 7a7c2a76…"
+                              engineAvailable:YES
+                                    buttonSet:ZELDAPadButtonSetGBA],
         ];
     });
     return games;

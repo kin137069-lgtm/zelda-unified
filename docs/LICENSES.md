@@ -3,13 +3,17 @@
 This app is for the user's own devices only and must stay private.
 See the per-component notes below.
 
-## Engines (phases 1–2, 5, 7)
+## Engines (phases 1–2, 5, 7–8)
 
 | Component | Licence | Notes |
 |---|---|---|
 | A Link to the Past — `snesrev/zelda3` @ `45a149d8` | **MIT** (+ bundled Opus BSD-style licence text, see `engines/alttp/LICENSE.txt`) | Permissive; keep the notice. Covers the code, not Nintendo's game data — the ROM and `zelda3_assets.dat` must never be redistributed or committed. Private one-app build, including modification and combining: allowed. |
 | Zelda II — `troyedwardsjr/z2rs` v0.6.0 @ `4c5e344` | **MIT** (see `engines/zelda2/z2rs/LICENSE`) | Permissive; keep the notice. Interpreter hybrid (6502 interpreter + Rust routines via traps), not a standalone reimplementation — the user accepted this as native for the app. Covers the code, not Nintendo's game data — the ROM must never be redistributed or committed. |
-| EarthBound — `TheRunaway5/Phase-Distorter` v0.5 @ `d6b5802` | **MIT** (in-repo `LICENSE`, Copyright 2026 TheRunaway5) | Permissive; keep the notice. Covers the code, not Nintendo's game data — the ROM and `earthbound.ebpak` must never be redistributed or committed. Private one-app build, including modification and combining: allowed. || SDL2 2.30.11 | **zlib** | Permissive; used audio-only. |
+| The Minish Cap — `999sian/tmc` | **GPL-3.0** | Copyleft. Private personal use is fine; if the app were ever distributed, the combined work must be offered under GPL-3.0 with source. |
+| The Minish Cap — `awkitsune/tmc_macos` @ `dbb54d1` (v1.2.1) | **No licence file** (unlicensed) | Its own code is all-rights-reserved by default; cannot be published/redistributed without sorting this out. |
+| EarthBound — `TheRunaway5/Phase-Distorter` v0.5 @ `d6b5802` | **MIT** (in-repo `LICENSE`, Copyright 2026 TheRunaway5) | Permissive; keep the notice. Covers the code, not Nintendo's game data — the ROM and `earthbound.ebpak` must never be redistributed or committed. Private one-app build, including modification and combining: allowed. |
+| GT Advance 2 — `mstan/gbarecomp` @ `75540b2` | **PolyForm Noncommercial 1.0.0** (see `engines/gt/gbarecomp/LICENSE`) | Private personal use is a permitted purpose; no commercial use, no sublicensing. The app stays private. Covers the framework code, not the game data — the ROM and the generated code must never be redistributed or committed. The mGBA-derived BIOS/solar code in the framework is MPL-2.0 (see the framework's `third_party/README.md`); the oracle that uses it is not shipped. |
+| SDL2 2.30.11 | **zlib** | Permissive; used audio-only. |
 
 ## Shared controls
 
@@ -27,8 +31,6 @@ on adapted code.
 |---|---|---|
 | Link's Awakening — `sp00nznet/LinksAwakening` | MIT | Permissive; keep the notice. |
 | The Legend of Zelda — `mstan/LegendOfZeldaNESRecomp` | **PolyForm Noncommercial 1.0.0** | Private personal use is a permitted purpose; no commercial use, no sublicensing. Keep the licence + notices in the build. |
-| The Minish Cap — `999sian/tmc` | **GPL-3.0** | Copyleft. Private personal use is fine; if the app were ever distributed, the combined work must be offered under GPL-3.0 with source. |
-| The Minish Cap — `awkitsune/tmc_macos` | **No licence file** (unlicensed) | Its own code is all-rights-reserved by default; cannot be published/redistributed without sorting this out. |
 
 ## Nintendo game data
 

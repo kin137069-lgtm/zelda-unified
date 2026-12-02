@@ -1,6 +1,4 @@
-// Zelda Unified — game registry: the five games' metadata + status.
-// Phase 1: only A Link to the Past has an engine. The other four cards
-// show as "Not installed" until their phases land.
+// Zelda Unified — game registry: the games' metadata + status.
 
 #import <UIKit/UIKit.h>
 #import "ZELDAPadInput.h"

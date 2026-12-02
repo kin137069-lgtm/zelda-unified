@@ -6,6 +6,7 @@
 #import "zelda_alttp_host.h"
 #import "zelda2_host.h"
 #import "earthbound_host.h"
+#import "gt_host.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 // Progress from the C extractor (extracting thread) to the UI: the
@@ -149,6 +150,17 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
                "stays in this app's folder, so the data can be "
                "re-extracted if needed. Nothing is uploaded anywhere.";
     }
+    if ([self.game.gameId isEqualToString:@"gt2"]) {
+        return @"How to get this file:\n"
+               "Send your own GT Advance 2 (USA) Game Boy Advance "
+               "cartridge dump — the .gba file, 8,388,608 bytes — to "
+               "this phone (Files, AirDrop or Drive) and choose it "
+               "below.\n\n"
+               "The app checks the file before accepting it: it must "
+               "be the USA dump (SHA-1 7a7c2a76…). Any other version "
+               "is rejected. Nothing is uploaded anywhere; the file "
+               "stays in this app's folder on your phone.";
+    }
     return @"How to get this file (once, on your PC):\n"
            "1. Install Python, then run: pip install Pillow PyYAML\n"
            "2. Get the zelda3 source (snesrev/zelda3) and put your USA "
@@ -192,6 +204,8 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
             _statusLabel.text = @"The file in place is not a valid EarthBound game file — import your USA ROM again.";
         else if ([self.game.gameId isEqualToString:@"tmc"])
             _statusLabel.text = @"The ROM is in place but the game data is not extracted yet — choose the file again to extract it.";
+        else if ([self.game.gameId isEqualToString:@"gt2"])
+            _statusLabel.text = @"The file in place is not the GT Advance 2 (USA) ROM (SHA-1 7a7c2a76…) — choose the right one.";
         else
             _statusLabel.text = @"The file in place is not a valid zelda3_assets.dat — choose the right one.";
         _statusLabel.textColor = [UIColor systemRedColor];
@@ -247,6 +261,7 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
     BOOL valid = NO;
     NSString *invalidMessage = nil;
     char tmcErr[512] = {0};
+    char gtErr[512] = {0};
     if ([self.game.gameId isEqualToString:@"alttp"]) {
         valid = zelda_alttp_validate_assets(url.path.UTF8String);
         invalidMessage = @"That file is not a valid zelda3_assets.dat. It must be generated from the USA A Link to the Past (SNES) ROM — see the steps above.";
@@ -256,6 +271,9 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
     } else if ([self.game.gameId isEqualToString:@"tmc"]) {
         valid = tmc_validate_rom(url.path.UTF8String, tmcErr, sizeof(tmcErr));
         invalidMessage = @(tmcErr);
+    } else if ([self.game.gameId isEqualToString:@"gt2"]) {
+        valid = gt_validate_rom(url.path.UTF8String, gtErr, sizeof(gtErr));
+        invalidMessage = @(gtErr);
     }
     if (!valid) {
         if (access)

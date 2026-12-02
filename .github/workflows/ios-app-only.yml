@@ -4,7 +4,9 @@
 # game data is ever in the repo, in CI, or in the artifact. The Minish
 # Cap build fetches pre-generated, ROM-derived build inputs (offsets,
 # converted data, pointer map — no game bytes) from the private data
-# repo before configure; the workflow never sees the ROM.
+# repo before configure, and the GT Advance 2 build fetches its
+# pre-generated recompiled code the same way; the workflow never sees
+# a ROM.
 name: iOS app only
 
 on:
@@ -45,14 +47,14 @@ jobs:
         with:
           toolchain: 1.100.1
           targets: aarch64-apple-ios
-      - name: Check the TMC data secret
+      - name: Check the private data secret
         env:
           GAME_DATA_TOKEN: ${{ secrets.GAME_DATA_TOKEN }}
         run: |
           set -e
           if [ -z "$GAME_DATA_TOKEN" ]; then
             echo "ERROR: GAME_DATA_TOKEN is not set on this repo." >&2
-            echo "The Minish Cap build needs the private data repo (kin137069-lgtm/zelda-unified-data)." >&2
+            echo "The Minish Cap and GT Advance 2 builds need the private data repo (kin137069-lgtm/zelda-unified-data)." >&2
             echo "Add it as a repository secret (a fine-grained PAT with read access to that repo), the same way it was done for lm-ios." >&2
             exit 1
           fi
@@ -63,7 +65,7 @@ jobs:
           repository: kin137069-lgtm/zelda-unified-data
           token: ${{ secrets.GAME_DATA_TOKEN }}
           path: tmc-data-src
-      - name: Place the TMC private data for configure
+      - name: Place the private data for configure
         run: |
           set -e
           # The data repo holds ROM-derived build inputs only (no ROM,
@@ -98,6 +100,21 @@ jobs:
           test -e build/ios/tmc-data/assets-build/assets/gfx_offsets.h
           test -e build/ios/tmc-data/state_map.c
           echo "OK: TMC private data placed ($(du -sh build/ios/tmc-data | cut -f1))"
+          # GT Advance 2: the pre-generated recompiled code (shards,
+          # dispatch table, symbol map, the generator's CMakeLists +
+          # the four framework headers it emitted). Same rules as
+          # TMC: build dir only, never in the IPA. The generated
+          # code is compiled in — no .gba file ships anywhere.
+          rm -rf build/ios/gt2-data
+          mkdir -p build/ios/gt2-data
+          cp -R tmc-data-src/gt2/* build/ios/gt2-data/
+          test -e build/ios/gt2-data/generated/recompiled.h
+          test -e build/ios/gt2-data/generated/dispatch_table.cpp
+          test -e build/ios/gt2-data/generated/symbol_map.cpp
+          test -e build/ios/gt2-data/CMakeLists.txt
+          test -e build/ios/gt2-data/framework/include/runtime_arm.h
+          (cd build/ios/gt2-data && shasum -a 256 -c SHA256SUMS.txt)
+          echo "OK: GT2 private data placed ($(du -sh build/ios/gt2-data | cut -f1))"
           rm -rf tmc-data-src
       - name: Configure (iOS, Xcode generator)
         run: |
@@ -197,6 +214,13 @@ jobs:
             exit 1
           }
           echo "OK: Minish Cap host entry points present"
+          # The GT Advance 2 host must be linked in too (exported
+          # gt_* entry points from the gt_host library).
+          nm -arch arm64 -gU "$BIN" | grep -E "_gt_(start|step|stop|validate_rom|render_audio)" || {
+            echo "ERROR: GT Advance 2 host entry points missing from the binary" >&2
+            exit 1
+          }
+          echo "OK: GT Advance 2 host entry points present"
           # No personal identifiers in the binary.
           if strings "$BIN" | grep -qiE "hamza|benelfahim|kin137069|apple.com.*team|TeamIdentifier"; then
             echo "ERROR: personal identifiers in the binary" >&2

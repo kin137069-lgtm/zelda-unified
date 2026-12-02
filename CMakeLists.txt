@@ -1,5 +1,5 @@
 # Zelda Unified — CMake superbuild (phase 1: launcher + A Link to the
-# Past; phase 5: + The Minish Cap).
+# Past; phase 5: + The Minish Cap; phase 8: + GT Advance 2).
 #
 # One Xcode app target, one engine static library per game, one UIKit
 # launcher. Later phases add their engines as further static-library
@@ -306,6 +306,68 @@ set_target_properties(earthbound_host PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS 
 # EB_CORE_GENERATED_SOURCES); eb_native_asset_profiles is NOT linked.
 # eb_video / eb_desktop / eb_imgui are never built (frontend off).
 target_link_libraries(earthbound_host PUBLIC eb_session eb_core eb_assets)
+
+# ------------------------------------------------------- GT Advance 2
+# mstan/gbarecomp @ 75540b2, PolyForm Noncommercial 1.0.0 — private
+# only. The game runs headless on its own thread inside
+# gbarecomp::run_game() (--tcp); the iOS host drives it through the
+# TCP debug seam (see engines/gt/host/gt_host.h). Static recompilation
+# only: gt_start() sets GBARECOMP_STRICT_STATIC=1 and
+# GBARECOMP_SELFHEAL_RECOMPILE=0 at runtime, and the self-heal default
+# is off at configure too — a device has no toolchain to recompile
+# with. No Rust toolchain step (C++ only).
+set(GT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/engines/gt)
+
+# Private data repo (kin137069-lgtm/zelda-unified-data), fetched by
+# the workflow into the build dir before configure: the pre-generated
+# GT2 code (recompiled shards, dispatch table, symbol map, the
+# generator's CMakeLists + the four framework headers it emitted).
+# The build is ROM-free. A missing fetch fails configure here, with
+# the reason, rather than halfway through the build (TMC pattern).
+set(GT_DATA_FETCH_DIR ${CMAKE_BINARY_DIR}/gt2-data)
+if(NOT EXISTS ${GT_DATA_FETCH_DIR}/generated/recompiled.h
+   OR NOT EXISTS ${GT_DATA_FETCH_DIR}/generated/dispatch_table.cpp
+   OR NOT EXISTS ${GT_DATA_FETCH_DIR}/generated/symbol_map.cpp
+   OR NOT EXISTS ${GT_DATA_FETCH_DIR}/CMakeLists.txt)
+    message(FATAL_ERROR "Pre-generated GT Advance 2 code not found in ${GT_DATA_FETCH_DIR}. The workflow fetches it from the private data repo (kin137069-lgtm/zelda-unified-data, gt2/) before configure — check the fetch step and the GAME_DATA_TOKEN secret.")
+endif()
+
+# The framework's SDL2 discovery must not pick up a host SDL2 on the
+# build machine: the iOS path builds host_window as a stub and never
+# links SDL (the app's own SDL2, built above for ALTTP, is a separate
+# imported target and is untouched by these cache variables). A value
+# ending in -NOTFOUND is false in CMake's if(), so the framework's
+# `if(SDL2_INCLUDE_DIR AND SDL2_LIBRARY)` stays false either way —
+# whether the find calls honour the pin or re-search inside the iOS
+# sysroot, where no SDL2 exists.
+set(SDL2_INCLUDE_DIR "SDL2_INCLUDE_DIR-NOTFOUND" CACHE PATH "" FORCE)
+set(SDL2_LIBRARY "SDL2_LIBRARY-NOTFOUND" CACHE FILEPATH "" FORCE)
+set(GBARECOMP_SELFHEAL_RECOMPILE_DEFAULT OFF CACHE BOOL "" FORCE)
+add_subdirectory(${GT_DIR}/gbarecomp gbarecomp_build EXCLUDE_FROM_ALL)
+add_subdirectory(${GT_DATA_FETCH_DIR} gt2_data_build)
+# dispatch_table.cpp includes "native_program.h" from the framework's
+# src/armv4t — the generated project only ships framework/include/.
+target_include_directories(gbarecomp_game PRIVATE ${GT_DIR}/gbarecomp/src/armv4t)
+
+# The iOS glue: the gt_* C API the launcher calls (see
+# engines/gt/host/gt_host.h). C++20, hidden symbol visibility; only
+# the gt_* symbols are exported. gbarecomp_target_runtime() reads
+# GBARECOMP_CORE_DIR for the framework root (its contract test sets
+# it the same way) and links the runtime stack.
+set(GBARECOMP_CORE_DIR ${GT_DIR}/gbarecomp)
+add_library(gt_host STATIC
+  engines/gt/host/gt_host.cpp
+)
+target_include_directories(gt_host PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/engines/gt/host
+)
+target_include_directories(gt_host PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/shared/controls
+)
+gbarecomp_target_runtime(gt_host)
+target_link_libraries(gt_host PRIVATE gbarecomp_game)
+target_compile_options(gt_host PRIVATE -fvisibility=hidden)
+set_target_properties(gt_host PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
 # ---------------------------------------------------------------- launcher
 add_executable(ZeldaUnified MACOSX_BUNDLE
   apps/launcher/main.m
@@ -333,6 +395,7 @@ target_include_directories(ZeldaUnified PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/engines/tmc/tmc_macos/port/src/apple
   ${CMAKE_CURRENT_SOURCE_DIR}/engines/tmc/tmc_macos/port/include
   ${CMAKE_CURRENT_SOURCE_DIR}/engines/earthbound/host
+  ${CMAKE_CURRENT_SOURCE_DIR}/engines/gt/host
   ${CMAKE_CURRENT_SOURCE_DIR}/shared/controls
   ${CMAKE_CURRENT_SOURCE_DIR}/apps/launcher
 )
@@ -359,6 +422,7 @@ target_link_libraries(ZeldaUnified PRIVATE
   # libz.tbd the same way; tmc_port has no link libraries of its own.
   "-lz"
   earthbound_host
+  gt_host
   SDL2
   "-framework UIKit"
   "-framework Foundation"
