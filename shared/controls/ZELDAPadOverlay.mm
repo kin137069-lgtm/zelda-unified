@@ -641,9 +641,9 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     [self placeButtonWithMask:ZELDAInputY identifier:@"Y"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.795, 0.63, 52, 52)];
     [self placeButtonWithMask:ZELDAInputStart identifier:@"Start"
-        defaultFrame:FrameAtNormalizedCenter(safe, 0.58, 0.08, 72, 30)];
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.58, 0.08, 84, 30)];
     [self placeButtonWithMask:ZELDAInputSelect identifier:@"Select"
-        defaultFrame:FrameAtNormalizedCenter(safe, 0.42, 0.08, 72, 30)];
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.42, 0.08, 84, 30)];
     [self placeButtonWithMask:ZELDAInputL identifier:@"L"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.06, 0.07, 56, 28)];
     [self placeButtonWithMask:ZELDAInputR identifier:@"R"

@@ -83,6 +83,10 @@
                                      side - inset * 2, side - inset * 2);
         [self insertSubview:_iconView aboveSubview:_shineView];
     }
+    // The icon replaces the title: keep the label hidden on every
+    // layout pass, so no path can re-show the text under the picture
+    // (v0.1.3: Start drew "St…rt" under the pause glyph).
+    self.titleLabel.hidden = (_iconView != nil);
     // The shine stays under the title, the pressed wash over everything.
     [self sendSubviewToBack:_shineView];
     [self bringSubviewToFront:_pressedView];
@@ -93,6 +97,10 @@
         [_iconView removeFromSuperview];
         _iconView = nil;
         self.titleLabel.hidden = NO;
+        // Restore the letter the icon replaced; the identifier is the
+        // title addButton: gave the button ("A", "B", "Start", ...).
+        if (self.accessibilityIdentifier.length > 0)
+            [self setTitle:self.accessibilityIdentifier forState:UIControlStateNormal];
         return;
     }
     if (_iconView == nil) {
@@ -100,8 +108,13 @@
         [self addSubview:_iconView];
     }
     _iconView.icon = icon;
-    // The picture replaces the letter; the title string stays set so
-    // the button's identity (and the editor) still knows the button.
+    // The picture replaces the letter. Hiding the label alone does not
+    // suppress the title on device: v0.1.3 drew "St…rt" — the word
+    // "Start" under the centred pause glyph, which covered its middle.
+    // B/Y only looked right because their big glyphs covered the text.
+    // So clear the title text too; the string stays recoverable from
+    // accessibilityIdentifier (see the None branch above).
+    [self setTitle:@"" forState:UIControlStateNormal];
     self.titleLabel.hidden = YES;
     [self setNeedsLayout];
 }
