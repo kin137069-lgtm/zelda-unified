@@ -44,7 +44,8 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.100.1
-          targets: aarch64-apple-ios      - name: Check the TMC data secret
+          targets: aarch64-apple-ios
+      - name: Check the TMC data secret
         env:
           GAME_DATA_TOKEN: ${{ secrets.GAME_DATA_TOKEN }}
         run: |
@@ -97,7 +98,8 @@ jobs:
           test -e build/ios/tmc-data/assets-build/assets/gfx_offsets.h
           test -e build/ios/tmc-data/state_map.c
           echo "OK: TMC private data placed ($(du -sh build/ios/tmc-data | cut -f1))"
-          rm -rf tmc-data-src      - name: Configure (iOS, Xcode generator)
+          rm -rf tmc-data-src
+      - name: Configure (iOS, Xcode generator)
         run: |
           set -e
           cmake -S . -B build/ios -G Xcode \
@@ -186,14 +188,16 @@ jobs:
             echo "ERROR: Zelda II engine entry points missing from the binary" >&2
             exit 1
           }
-          echo "OK: Zelda II engine entry points present"          # The Minish Cap host must be linked in too (its entry
+          echo "OK: Zelda II engine entry points present"
+          # The Minish Cap host must be linked in too (its entry
           # points live in the app target, not in a hidden-visibility
           # library, so they show up as globals).
           nm -arch arm64 -gU "$BIN" | grep -E "_tmc_(start|validate_rom|set_keys|copy_frame)" || {
             echo "ERROR: Minish Cap host entry points missing from the binary" >&2
             exit 1
           }
-          echo "OK: Minish Cap host entry points present"          # No personal identifiers in the binary.
+          echo "OK: Minish Cap host entry points present"
+          # No personal identifiers in the binary.
           if strings "$BIN" | grep -qiE "hamza|benelfahim|kin137069|apple.com.*team|TeamIdentifier"; then
             echo "ERROR: personal identifiers in the binary" >&2
             exit 1
