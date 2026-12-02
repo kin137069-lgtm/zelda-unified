@@ -101,6 +101,19 @@ ZELDA_ALTTP_EXPORT void zelda_alttp_reset(void);
 // resident for the rest of the process; see the lifecycle note above.
 ZELDA_ALTTP_EXPORT void zelda_alttp_stop(void);
 
+// The item Y will use right now (the equipped Y-button item), as the
+// engine's own item id: 0 = none, 1 bombs, 2 boomerang, 3 bow, 4 hammer,
+// 5 fire rod, 6 ice rod, 7 net, 8 shovel, 9 lamp, 10 powder, 11 bottle,
+// 12 book, 13 cane of Byrna, 14 hookshot, 15 Bombos, 16 Ether,
+// 17 Quake, 18 cane of Somaria, 19 cape, 20 mirror, 21 shovel,
+// 22 flute. 0 when the engine is not started. This is current_item_y
+// (g_ram+0x303) — the exact value Link_HandleYItem switches on —
+// rather than the menu index hud_cur_item (g_ram+0x202), so the
+// launcher needs no copy of the engine's item lookup table. Safe to
+// call from the main thread between steps: the engine only writes
+// this byte on the main thread while stepping.
+ZELDA_ALTTP_EXPORT int zelda_alttp_current_item(void);
+
 // True once start() has succeeded.
 ZELDA_ALTTP_EXPORT bool zelda_alttp_is_running(void);
 

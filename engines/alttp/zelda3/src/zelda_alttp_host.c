@@ -307,3 +307,23 @@ void zelda_alttp_stop(void) {
 bool zelda_alttp_is_running(void) {
   return g_started;
 }
+
+int zelda_alttp_current_item(void) {
+  if (!g_started)
+    return 0;
+  // current_item_y (g_ram+0x303): the item Y fires — see
+  // Link_HandleYItem in player.c. Read on the main thread between
+  // steps; the engine only writes this byte while stepping, also on
+  // the main thread, so no lock is needed. The audio thread never
+  // touches WRAM item state.
+  uint8_t item = current_item_y;
+  if (item == 8) {
+    // The shovel/flute slot: the shovel is replaced by the flute.
+    // link_item_flute == 1 means shovel, anything else non-zero
+    // means flute (LinkItem_ShovelAndFlute in player.c).
+    return (link_item_flute == 1) ? 8 : 22;
+  }
+  if (item > 21)
+    return 0;
+  return item;
+}

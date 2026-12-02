@@ -29,6 +29,7 @@
 
 #import <UIKit/UIKit.h>
 #import "ZELDAPadInput.h"
+#import "ZELDAButtonIcon.h"  // the setItemIcon: parameter type
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -58,6 +59,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 // Clear all held input (call when the game pauses or quits).
 - (void)clearTouchInput;
+
+// Swap the item-use button's picture (the Y button in ALTTP): the host
+// calls this when the equipped item changes. No-op when the game has
+// no item-use button. The label follows the picture.
+- (void)setItemIcon:(ZELDAButtonIcon)icon;
 
 @end
 

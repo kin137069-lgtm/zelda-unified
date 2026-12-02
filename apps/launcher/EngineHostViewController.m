@@ -7,6 +7,7 @@
 
 #import "EngineHostViewController.h"
 #import "ZELDAPadOverlay.h"
+#import "ZELDAButtonIcon.h"
 #import "zelda_alttp_host.h"
 #import <AVFoundation/AVFoundation.h>
 #import <Metal/Metal.h>
@@ -54,6 +55,9 @@ static NSString *const kMetalShaderSource =
     uint8_t *_framebuffer;
     CADisplayLink *_displayLink;
     ZELDAPadOverlay *_overlay;
+    // The equipped item id last shown on the Y button (-1 = none yet,
+    // so the first tick always sets the picture).
+    int _currentItem;
     NSString *_fatalError;
     BOOL _engineStarted;
     BOOL _engineParked;
@@ -139,6 +143,7 @@ static NSString *const kMetalShaderSource =
 
     _overlay = [[ZELDAPadOverlay alloc] initWithGameId:self.game.gameId
                                              buttonSet:self.game.buttonSet];
+    _currentItem = -1;  // the first tick sets Y's picture from the engine
     _overlay.frame = self.view.bounds;
     _overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [_overlay.menuButton addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
@@ -388,6 +393,14 @@ static NSString *const kMetalShaderSource =
                       withBytes:_framebuffer
                     bytesPerRow:ZELDA_ALTTP_FRAME_WIDTH * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL];
     [self renderFrame];
+    // Live item picture: Y shows the item Link has equipped. The
+    // accessor reads one byte of engine RAM; the picture only swaps
+    // when the item actually changed.
+    int item = zelda_alttp_current_item();
+    if (item != _currentItem) {
+        _currentItem = item;
+        [_overlay setItemIcon:ZELDAButtonIconForALTTPItem(item)];
+    }
 }
 
 - (void)renderFrame {

@@ -66,7 +66,13 @@ button — Y, not A, per the engine code), and II on Start; A keeps its
 letter (context action). ALTTP set (v0.1.3): D-pad + A/B/Y +
 Start/Select only — X/L/R are hidden because they are dead as shipped
 (their only reads are gated on ItemSwitchLR, and the shipped zelda3.ini
-has ItemSwitchLR = 0). Layout editor: drag to move,
+has ItemSwitchLR = 0). Start/Select sit at the top centre as small
+pills (defaults; a saved layout still wins). Y is LIVE: it shows the
+item Link has equipped — bow, bombs, hookshot, ... — one code-drawn
+glyph per item (ZELDAButtonIconForALTTPItem), driven by the host
+accessor zelda_alttp_current_item() (current_item_y, g_ram+0x303);
+the generic bomb is the fallback for an id with no glyph yet.
+Layout editor: drag to move,
 snap-to-grid 0.025, pinch to resize 0.6–1.75×, remove/restore, grid
 background. Layouts, opacity (default 0.45) and size are saved per game.
 

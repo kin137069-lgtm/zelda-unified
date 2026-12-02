@@ -18,6 +18,27 @@ typedef NS_ENUM(NSInteger, ZELDAButtonIcon) {
     ZELDAButtonIconSword,     // the sword button (B in the sword games)
     ZELDAButtonIconBomb,      // the item-use button (generic item)
     ZELDAButtonIconPause,     // Start — the pause/menu button (II)
+    // The ALTTP item-use pictures (Y shows the equipped item, live):
+    ZELDAButtonIconBoomerang,
+    ZELDAButtonIconBow,
+    ZELDAButtonIconHammer,
+    ZELDAButtonIconFireRod,
+    ZELDAButtonIconIceRod,
+    ZELDAButtonIconNet,
+    ZELDAButtonIconShovel,
+    ZELDAButtonIconFlute,
+    ZELDAButtonIconLamp,
+    ZELDAButtonIconPowder,
+    ZELDAButtonIconBottle,
+    ZELDAButtonIconBook,
+    ZELDAButtonIconCaneByrna,
+    ZELDAButtonIconHookshot,
+    ZELDAButtonIconBombos,
+    ZELDAButtonIconEther,
+    ZELDAButtonIconQuake,
+    ZELDAButtonIconCaneSomaria,
+    ZELDAButtonIconCape,
+    ZELDAButtonIconMirror,
 };
 
 // Which picture a button gets for a game, by the game's id ("alttp",
@@ -26,8 +47,15 @@ typedef NS_ENUM(NSInteger, ZELDAButtonIcon) {
 // standard controls, to be re-verified when that game's phase lands.
 ZELDAButtonIcon ZELDAButtonIconForGameButton(NSString *gameId, uint32_t mask);
 
+// Which picture the Y button shows for an ALTTP item id (see
+// zelda_alttp_current_item in the engine host API): the equipped
+// item's glyph, or the generic bomb when the id has no glyph yet
+// (0 = nothing equipped, so the bomb is the fallback there too).
+ZELDAButtonIcon ZELDAButtonIconForALTTPItem(int item);
+
 // VoiceOver / editor label for an icon button ("Sword", "Use item",
-// "Pause"). Empty string for ZELDAButtonIconNone.
+// "Pause", or the item's name for the live item pictures). Empty
+// string for ZELDAButtonIconNone.
 NSString *ZELDAButtonIconAccessibilityLabel(ZELDAButtonIcon icon);
 
 #ifdef __cplusplus

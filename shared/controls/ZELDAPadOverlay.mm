@@ -88,6 +88,18 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     return _menuButton;
 }
 
+// The live item picture: the host calls this when the equipped item
+// changes (ALTTP's Y button). setButtonIcon swaps the picture in
+// place — the icon view is a subview, so it moves, resizes and fades
+// with the button — and the label follows the picture.
+- (void)setItemIcon:(ZELDAButtonIcon)icon {
+    ZELDABubbleButton *button = [self buttonWithMask:ZELDAInputY];
+    if (button == nil)
+        return;
+    [button setButtonIcon:icon];
+    button.accessibilityLabel = ZELDAButtonIconAccessibilityLabel(icon);
+}
+
 - (BOOL)editing {
     return _editing;
 }
@@ -629,9 +641,9 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     [self placeButtonWithMask:ZELDAInputY identifier:@"Y"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.795, 0.63, 52, 52)];
     [self placeButtonWithMask:ZELDAInputStart identifier:@"Start"
-        defaultFrame:FrameAtNormalizedCenter(safe, 0.56, 0.93, 72, 30)];
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.58, 0.08, 72, 30)];
     [self placeButtonWithMask:ZELDAInputSelect identifier:@"Select"
-        defaultFrame:FrameAtNormalizedCenter(safe, 0.44, 0.93, 72, 30)];
+        defaultFrame:FrameAtNormalizedCenter(safe, 0.42, 0.08, 72, 30)];
     [self placeButtonWithMask:ZELDAInputL identifier:@"L"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.06, 0.07, 56, 28)];
     [self placeButtonWithMask:ZELDAInputR identifier:@"R"
