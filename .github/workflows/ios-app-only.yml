@@ -50,6 +50,26 @@ jobs:
         run: |
           set -e
           cmake --build build/ios --config Release --target ZeldaUnified
+      - name: Compile the app icon
+        run: |
+          set -e
+          APP_PATH=$(find build/ios/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -n 1)
+          # CMake's Xcode generator does not compile the asset catalog
+          # (no actool step, no Assets.car in the .app), so run actool
+          # directly. The icon is the user's own Sheikah eye, committed
+          # in AppIcon.appiconset; Xcode scales the 1024 master down.
+          PARTIAL=$(mktemp -d)/assetcatalog.plist
+          xcrun actool --output-format human-readable-text --notices --warnings --errors \
+            --compile "$APP_PATH" \
+            --platform iphoneos --minimum-deployment-target 16.0 \
+            --target-device iphone --target-device ipad \
+            --app-icon AppIcon \
+            --output-partial-info-plist "$PARTIAL" \
+            apps/launcher/Assets.xcassets
+          # Fold the CFBundleIcons the catalog produced into the app plist.
+          /usr/libexec/PlistBuddy -c "Merge $PARTIAL" "$APP_PATH/Info.plist"
+          ls -lh "$APP_PATH/Assets.car"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons" "$APP_PATH/Info.plist"
       - name: Package the unsigned app-only IPA
         run: |
           set -e
@@ -72,6 +92,13 @@ jobs:
             exit 1
           fi
           echo "OK: no game data in the IPA"
+          # The app icon must be compiled in (Assets.car + CFBundleIcons).
+          if [ ! -e "$APP/Assets.car" ]; then
+            echo "ERROR: Assets.car missing — the app icon was not compiled" >&2
+            exit 1
+          fi
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons" "$APP/Info.plist" >/dev/null
+          echo "OK: app icon compiled in (Assets.car + CFBundleIcons)"
           # Unsigned: no _CodeSignature.
           rm -rf /tmp/zu-check && mkdir -p /tmp/zu-check && unzip -q ZeldaUnified-v0.1.1-app-only.ipa -d /tmp/zu-check
           APP=$(find /tmp/zu-check/Payload -maxdepth 1 -name "*.app" -type d | head -n 1)
