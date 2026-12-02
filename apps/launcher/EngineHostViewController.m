@@ -57,6 +57,12 @@ static NSString *const kMetalShaderSource =
     NSString *_fatalError;
     BOOL _engineStarted;
     BOOL _engineParked;
+    // Sound: AVAudioEngine drives the engine's SPC audio
+    // (zelda_alttp_render_audio) from a source node. The audio-only SDL
+    // path played silent on device (its device starts paused and only
+    // upstream's main loop unpauses it), so SDL never touches audio.
+    AVAudioEngine *_audioEngine;
+    BOOL _audioEngineRunning;
 }
 
 - (instancetype)initWithGame:(ZELDAGame *)game {
@@ -132,7 +138,7 @@ static NSString *const kMetalShaderSource =
                             ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
 
     _overlay = [[ZELDAPadOverlay alloc] initWithGameId:self.game.gameId
-                                             buttonSet:ZELDAPadButtonSetSNES];
+                                             buttonSet:self.game.buttonSet];
     _overlay.frame = self.view.bounds;
     _overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [_overlay.menuButton addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
@@ -148,6 +154,7 @@ static NSString *const kMetalShaderSource =
 }
 
 - (void)dealloc {
+    [self stopAudioEngine];
     free(_framebuffer);
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
@@ -255,7 +262,87 @@ static NSString *const kMetalShaderSource =
     }
     _engineStarted = YES;
     _engineParked = NO;
+    [self startAudioEngine];
     [self startDisplayLink];
+}
+
+// ---------------------------------------------------------------- audio
+// The engine's SPC audio, driven from AVAudioEngine (see
+// zelda_alttp_render_audio in zelda_alttp_host.h). The format matches
+// the shipped zelda3.ini (44100 Hz, stereo, int16 interleaved); the
+// engine's mixer converts to the hardware rate. The render block runs
+// on a real-time thread and only calls the C render function, which
+// fills silence when the engine is not started or is paused.
+// Audio failure never blocks launch: a failed start just means silence.
+
+- (void)startAudioEngine {
+    if (_audioEngineRunning)
+        return;
+    if (_audioEngine == nil) {
+        AVAudioFormat *format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioFormatInt16
+                                                                 sampleRate:44100.0
+                                                                   channels:2
+                                                                interleaved:YES];
+        if (format == nil) {
+            NSLog(@"ZeldaUnified: could not make the audio format, starting silent");
+            return;
+        }
+        AVAudioSourceNode *node = [[AVAudioSourceNode alloc] initWithFormat:format
+                                                                 renderBlock:^OSStatus(BOOL *isSilence,
+                                                                                       const AudioTimeStamp *timestamp,
+                                                                                       AVAudioFrameCount frameCount,
+                                                                                       AudioBufferList *outputData) {
+            (void)timestamp;
+            if (outputData->mNumberBuffers < 1 || outputData->mBuffers[0].mData == NULL) {
+                *isSilence = YES;
+                return noErr;
+            }
+            zelda_alttp_render_audio((int16_t *)outputData->mBuffers[0].mData,
+                                     (int)frameCount, 2);
+            *isSilence = NO;
+            return noErr;
+        }];
+        _audioEngine = [[AVAudioEngine alloc] init];
+        [_audioEngine attachNode:node];
+        [_audioEngine connect:node to:_audioEngine.mainMixerNode format:format];
+        [_audioEngine prepare];
+    }
+    NSError *error = nil;
+    if (![_audioEngine startAndReturnError:&error]) {
+        NSLog(@"ZeldaUnified: could not start audio engine: %@ — starting silent", error);
+        return;
+    }
+    _audioEngineRunning = YES;
+}
+
+- (void)pauseAudioEngine {
+    if (_audioEngine != nil && _audioEngineRunning) {
+        [_audioEngine pause];
+        _audioEngineRunning = NO;
+    }
+}
+
+- (void)resumeAudioEngine {
+    if (_audioEngine == nil) {
+        [self startAudioEngine];
+        return;
+    }
+    if (_audioEngineRunning)
+        return;
+    NSError *error = nil;
+    if (![_audioEngine startAndReturnError:&error]) {
+        NSLog(@"ZeldaUnified: could not resume audio engine: %@ — staying silent", error);
+        return;
+    }
+    _audioEngineRunning = YES;
+}
+
+- (void)stopAudioEngine {
+    if (_audioEngine != nil) {
+        [_audioEngine stop];
+        _audioEngine = nil;
+        _audioEngineRunning = NO;
+    }
 }
 
 - (void)resumeEngine {
@@ -264,6 +351,7 @@ static NSString *const kMetalShaderSource =
     zelda_alttp_reset();
     zelda_alttp_set_paused(false);
     _engineParked = NO;
+    [self resumeAudioEngine];
     [self startDisplayLink];
 }
 
@@ -271,6 +359,7 @@ static NSString *const kMetalShaderSource =
     if (_engineParked)
         return;
     [self stopDisplayLink];
+    [self pauseAudioEngine];
     [_overlay clearTouchInput];
     if (_engineStarted)
         zelda_alttp_stop();  // saves SRAM, silences audio
@@ -329,6 +418,7 @@ static NSString *const kMetalShaderSource =
     if (!_engineStarted || _engineParked)
         return;
     [self stopDisplayLink];
+    [self pauseAudioEngine];
     [_overlay clearTouchInput];
     zelda_alttp_set_paused(true);
 }
@@ -337,6 +427,7 @@ static NSString *const kMetalShaderSource =
     if (!_engineStarted || _engineParked)
         return;
     zelda_alttp_set_paused(false);
+    [self resumeAudioEngine];
     [self startDisplayLink];
 }
 

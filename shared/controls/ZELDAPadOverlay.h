@@ -21,20 +21,21 @@
 // to the running engine. The overlay never talks to an engine itself.
 //
 // Editor (from the ⋯ menu): drag to move, snap-to-grid 0.025, pinch to
-// resize 0.6–1.75×, remove/restore, grid background. Layouts, opacity
-// and size are saved per game (ZELDAPadSettings).
+// resize 0.6–1.75×, remove/restore, grid background. The editor bar
+// itself drags by its top handle and collapses to a small floating pill
+// (also draggable), so no button is ever trapped underneath it, and it
+// never covers the ⋯ menu. Layouts, opacity and size are saved per
+// game (ZELDAPadSettings).
 
 #import <UIKit/UIKit.h>
 #import "ZELDAPadInput.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
-typedef NS_ENUM(NSInteger, ZELDAPadButtonSet) {
-    ZELDAPadButtonSetSNES,  // D-pad + A/B/X/Y + Start/Select + L/R (phase 1)
-};
-
 @interface ZELDAPadOverlay : UIView
 
+// The game's button set (ZELDAPadInput.h): only the buttons in the set
+// are created, so a game never shows a button it cannot use.
 - (instancetype)initWithGameId:(NSString *)gameId buttonSet:(ZELDAPadButtonSet)buttonSet;
 
 // Current input bitmask, read by the host once per frame.

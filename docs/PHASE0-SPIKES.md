@@ -27,10 +27,12 @@ Evidence (read from `snesrev/zelda3` @ `45a149d8`, `src/main.c` +
 - The PadMint/BlueWake fallback ("SDL owns the delegate while a game
   runs") was not needed for ALTTP.
 
-Residual risk: SDL audio-only init under a UIKit app is a documented
-pattern, but it is only proven on-device. If audio misbehaves, the
-fallback is a one-function change: drive `ZeldaRenderAudio` from an
-AVAudioEngine source node instead of the SDL callback.
+Residual risk (RESOLVED in v0.1.2): SDL audio-only init under a UIKit
+app was a documented pattern, but it played silent on device — SDL's
+iOS driver opens its device paused and only upstream's main loop
+unpauses it, which this host does not have. The fallback named here
+(drive `ZeldaRenderAudio` from an AVAudioEngine source node instead of
+the SDL callback) is now the audio path; SDL never touches audio.
 
 ## 0b. Link test — DEFERRED (single engine in phase 1)
 

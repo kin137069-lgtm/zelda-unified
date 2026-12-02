@@ -10,14 +10,18 @@
 //
 // What is kept from main.c, verbatim in behaviour:
 //   * LoadAssets() — reads zelda3_assets.dat from the current directory.
-//   * The SDL audio callback (AudioCallback) — SDL is initialised
-//     AUDIO-ONLY; there is no SDL window, no SDL renderer, no SDL events.
 //   * ZeldaApuLock()/ZeldaApuUnlock() — the audio mutex, also used by
 //     zelda_rtl.c (ZeldaReset / save-state paths).
 //   * FindInAssetArray() — used all over the engine via the k* macros.
 //   * Die() — upstream's fatal-error path (unreachable for asset problems:
 //     the launcher validates the file first, see zelda_alttp_validate_assets).
 //   * The init sequence and the config clamping from main().
+// Audio is NOT from SDL any more: SDL's iOS driver opens its device
+// paused and only upstream's main loop unpauses it, which this host
+// does not have — v0.1.1 played silent on device for exactly that
+// reason. The launcher drives ZeldaRenderAudio from AVAudioEngine
+// (zelda_alttp_render_audio below); SDL is never initialised for audio
+// and never touches the app delegate or a window.
 //
 // What is deliberately NOT carried over:
 //   * The SDL window/renderer/event loop, keyboard/gamepad input (the
@@ -71,11 +75,6 @@ const uint8 *g_asset_ptrs[kNumberOfAssets];
 uint32 g_asset_sizes[kNumberOfAssets];
 
 static SDL_mutex *g_audio_mutex;
-static SDL_AudioDeviceID g_audio_device = 0;
-static uint8 *g_audiobuffer, *g_audiobuffer_cur, *g_audiobuffer_end;
-static int g_frames_per_block;
-static uint8 g_audio_channels;
-static int g_sdl_audio_mixer_volume = SDL_MIX_MAXVOLUME;
 static int g_ppu_render_flags = 0;
 static bool g_started = false;
 static bool g_paused = false;
@@ -158,66 +157,45 @@ static void LoadAssets() {
 }
 
 // ---------------------------------------------------------------- audio
-// SDL audio-only: the callback below is upstream main.c's AudioCallback,
-// unchanged. SDL is never initialised for video, so it never touches the
-// app delegate or a window.
-
-static void SDLCALL AudioCallback(void *userdata, Uint8 *stream, int len) {
-  (void)userdata;
-  if (SDL_LockMutex(g_audio_mutex)) Die("Mutex lock failed!");
-  while (len != 0) {
-    if (g_audiobuffer_end - g_audiobuffer_cur == 0) {
-      ZeldaRenderAudio((int16 *)g_audiobuffer, g_frames_per_block, g_audio_channels);
-      g_audiobuffer_cur = g_audiobuffer;
-      g_audiobuffer_end = g_audiobuffer + g_frames_per_block * g_audio_channels * sizeof(int16);
-    }
-    int n = IntMin(len, g_audiobuffer_end - g_audiobuffer_cur);
-    if (g_sdl_audio_mixer_volume == SDL_MIX_MAXVOLUME) {
-      memcpy(stream, g_audiobuffer_cur, n);
-    } else {
-      SDL_memset(stream, 0, n);
-      SDL_MixAudioFormat(stream, g_audiobuffer_cur, AUDIO_S16, n, g_sdl_audio_mixer_volume);
-    }
-    g_audiobuffer_cur += n;
-    stream += n;
-    len -= n;
-  }
-
-  ZeldaDiscardUnusedAudioFrames();
-  SDL_UnlockMutex(g_audio_mutex);
-}
+// The launcher drives the engine's SPC audio from AVAudioEngine (see
+// zelda_alttp_render_audio above). There is no SDL audio callback any
+// more — see the StartAudio note.
 
 static int StartAudio() {
   // The mutex is created first, unconditionally, so it is always valid:
   // the frame step and the APU lock use it whether audio is enabled,
   // opened, or silent.
+  //
+  // No SDL audio here on purpose. SDL's iOS driver opens its device
+  // PAUSED, and only upstream main.c's loop unpauses it
+  // (audiopaused starts true; the loop calls SDL_PauseAudioDevice
+  // when g_paused changes). This host has no such loop, nothing ever
+  // unpaused the device, and v0.1.1 played silent on device even
+  // though the session was active and the open succeeded. The launcher
+  // drives ZeldaRenderAudio from AVAudioEngine instead (see
+  // zelda_alttp_render_audio below), so SDL never touches audio.
   g_audio_mutex = SDL_CreateMutex();
   if (!g_audio_mutex) {
     fprintf(stderr, "Failed to create audio mutex\n");
     return 1;
   }
-  if (!g_config.enable_audio)
-    return 0;
-  if (SDL_Init(SDL_INIT_AUDIO) != 0) {
-    fprintf(stderr, "Failed to init SDL audio: %s\n", SDL_GetError());
-    return 1;
-  }
-
-  SDL_AudioSpec want = { 0 }, have;
-  want.freq = g_config.audio_freq;
-  want.format = AUDIO_S16;
-  want.channels = g_config.audio_channels;
-  want.samples = g_config.audio_samples;
-  want.callback = &AudioCallback;
-  g_audio_device = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
-  if (g_audio_device == 0) {
-    fprintf(stderr, "Failed to open audio device: %s\n", SDL_GetError());
-    return 1;
-  }
-  g_audio_channels = have.channels;
-  g_frames_per_block = (534 * have.freq) / 32000;
-  g_audiobuffer = malloc(g_frames_per_block * have.channels * sizeof(int16));
   return 0;
+}
+
+// Render audio for the launcher's AVAudioEngine source node. See the
+// header: silence when not started or paused, never a launch blocker.
+void zelda_alttp_render_audio(int16_t *buffer, int frames, int channels) {
+  if (buffer == NULL || frames <= 0)
+    return;
+  if (!g_started || g_paused || g_audio_mutex == NULL) {
+    memset(buffer, 0, (size_t)frames * (size_t)channels * sizeof(int16_t));
+    return;
+  }
+  // ZeldaRenderAudio takes the APU mutex itself; the frame step takes
+  // the same mutex around ZeldaRunFrame, so the render thread and the
+  // frame step can never run the SPC state at once.
+  ZeldaRenderAudio(buffer, frames, channels);
+  ZeldaDiscardUnusedAudioFrames();
 }
 
 // ---------------------------------------------------------------- lifecycle
@@ -268,10 +246,9 @@ int zelda_alttp_start(const char *data_dir, char *errbuf, size_t errbuf_size) {
   ZeldaEnableMsu(g_config.enable_msu);
   ZeldaSetLanguage(g_config.language);
 
-  // Audio is never a launch blocker: if SDL cannot open a device on
-  // this phone (seen on device: the open fails when the app never
-  // activated an audio session), the game starts silent instead of
-  // failing with "Could not open audio."
+  // Audio is never a launch blocker: the AVAudioEngine path is set up
+  // by the launcher after start() succeeds, and a silent start is
+  // always better than a failed one.
   if (StartAudio() != 0)
     fprintf(stderr, "ZeldaUnified: audio unavailable, starting silent\n");
 
@@ -294,8 +271,10 @@ void zelda_alttp_step(int input_bits, uint8_t *pixels, size_t pitch) {
 
 void zelda_alttp_set_paused(bool paused) {
   g_paused = paused;
-  if (g_audio_device)
-    SDL_PauseAudioDevice(g_audio_device, paused ? 1 : 0);
+  // The AVAudioEngine render block reads g_paused through
+  // zelda_alttp_render_audio and outputs silence while paused; the
+  // launcher also pauses the audio engine itself. There is no SDL
+  // device to pause any more.
 }
 
 void zelda_alttp_save_sram(void) {

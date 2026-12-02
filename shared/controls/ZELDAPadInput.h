@@ -36,6 +36,38 @@ static const uint32_t ZELDAInputR      = 0x0800;
 static const uint32_t ZELDAInputDirections = 0x00F0;
 static const uint32_t ZELDAInputButtons    = 0x0F0F;
 
+// Which buttons a game actually uses. Every game has the D-pad +
+// Start/Select + A/B; the sets differ only in X/Y and L/R. The
+// overlay only creates the buttons in the game's set, so a game never
+// shows a button it cannot use — and a later phase gets the right set
+// just by naming it in the registry (see GameRegistry).
+//   NES: A/B + Start/Select (Zelda 1, Zelda II, Link's Awakening GB)
+//   GBA: A/B + L/R + Start/Select (The Minish Cap)
+//   SNES: A/B/X/Y + L/R + Start/Select (A Link to the Past, EarthBound)
+typedef enum {
+    ZELDAPadButtonSetNES = 0,
+    ZELDAPadButtonSetGBA = 1,
+    ZELDAPadButtonSetSNES = 2,
+} ZELDAPadButtonSet;
+
+static inline int ZELDAPadButtonSetHasButton(ZELDAPadButtonSet set, uint32_t mask) {
+    switch (mask) {
+        case ZELDAInputA:
+        case ZELDAInputB:
+        case ZELDAInputSelect:
+        case ZELDAInputStart:
+            return 1;
+        case ZELDAInputL:
+        case ZELDAInputR:
+            return set == ZELDAPadButtonSetGBA || set == ZELDAPadButtonSetSNES;
+        case ZELDAInputX:
+        case ZELDAInputY:
+            return set == ZELDAPadButtonSetSNES;
+        default:
+            return 0;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

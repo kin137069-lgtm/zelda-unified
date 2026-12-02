@@ -11,7 +11,8 @@
                    systemColor:(UIColor *)systemColor
                   dataFileName:(NSString *)dataFileName
            dataFileDescription:(NSString *)dataFileDescription
-               engineAvailable:(BOOL)engineAvailable {
+               engineAvailable:(BOOL)engineAvailable
+                     buttonSet:(ZELDAPadButtonSet)buttonSet {
     if ((self = [super init])) {
         _gameId = [gameId copy];
         _title = [title copy];
@@ -20,6 +21,7 @@
         _dataFileName = [dataFileName copy];
         _dataFileDescription = [dataFileDescription copy];
         _engineAvailable = engineAvailable;
+        _buttonSet = buttonSet;
     }
     return self;
 }
@@ -85,42 +87,48 @@
                                   systemColor:[UIColor colorWithRed:0.85 green:0.25 blue:0.25 alpha:1.0]
                                  dataFileName:@"zelda.nes"
                           dataFileDescription:@"The Legend of Zelda (USA), PRG0 (.nes)"
-                              engineAvailable:NO],
+                              engineAvailable:NO
+                                    buttonSet:ZELDAPadButtonSetNES],
             [[ZELDAGame alloc] initWithGameId:@"zelda2"
                                         title:@"Zelda II: The Adventure of Link"
                                        system:@"NES"
                                   systemColor:[UIColor colorWithRed:0.85 green:0.25 blue:0.25 alpha:1.0]
                                  dataFileName:@"zelda2.nes"
                           dataFileDescription:@"Zelda II (USA) (.nes)"
-                              engineAvailable:NO],
+                              engineAvailable:NO
+                                    buttonSet:ZELDAPadButtonSetNES],
             [[ZELDAGame alloc] initWithGameId:@"alttp"
                                         title:@"A Link to the Past"
                                        system:@"SNES"
                                   systemColor:[UIColor colorWithRed:0.55 green:0.35 blue:0.85 alpha:1.0]
                                  dataFileName:@"zelda3_assets.dat"
                           dataFileDescription:@"zelda3_assets.dat — generated from your USA A Link to the Past (SNES) ROM"
-                              engineAvailable:YES],
+                              engineAvailable:YES
+                                    buttonSet:ZELDAPadButtonSetSNES],
             [[ZELDAGame alloc] initWithGameId:@"la"
                                         title:@"Link's Awakening"
                                        system:@"Game Boy"
                                   systemColor:[UIColor colorWithRed:0.25 green:0.65 blue:0.35 alpha:1.0]
                                  dataFileName:@"linksawakening.gbc"
                           dataFileDescription:@"Link's Awakening DX (USA, Europe) (Rev 2) (.gbc)"
-                              engineAvailable:NO],
+                              engineAvailable:NO
+                                    buttonSet:ZELDAPadButtonSetNES],
             [[ZELDAGame alloc] initWithGameId:@"tmc"
                                         title:@"The Minish Cap"
                                        system:@"GBA"
                                   systemColor:[UIColor colorWithRed:0.35 green:0.35 blue:0.85 alpha:1.0]
                                  dataFileName:@"minishcap.gba"
                           dataFileDescription:@"The Minish Cap (USA) (.gba)"
-                              engineAvailable:NO],
+                              engineAvailable:NO
+                                    buttonSet:ZELDAPadButtonSetGBA],
             [[ZELDAGame alloc] initWithGameId:@"earthbound"
                                         title:@"EarthBound"
                                        system:@"SNES"
                                   systemColor:[UIColor colorWithRed:0.60 green:0.15 blue:0.20 alpha:1.0]
                                  dataFileName:@"earthbound.sfc"
                           dataFileDescription:@"EarthBound (USA) (.sfc)"
-                              engineAvailable:NO],
+                              engineAvailable:NO
+                                    buttonSet:ZELDAPadButtonSetSNES],
         ];
     });
     return games;

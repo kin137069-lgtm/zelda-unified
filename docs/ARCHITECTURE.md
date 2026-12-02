@@ -30,15 +30,20 @@ zelda-unified/
 
 The launcher owns the app and steps the engine one frame at a time on
 a `CADisplayLink`, presenting the engine's CPU framebuffer through one
-shared Metal view. SDL is initialised **audio-only**; there is no SDL
-window, renderer or event loop, and SDL never touches the app delegate.
+shared Metal view. Audio comes from an AVAudioEngine source node that
+pulls `ZeldaRenderAudio()` (see `zelda_alttp_render_audio`); SDL is not
+used for audio, video, or events, and never touches the app delegate.
+(The audio-only SDL path was tried in v0.1.1 and played silent on
+device — SDL's iOS driver opens its device paused and only upstream's
+main loop unpauses it, which this host does not have.)
 
 The seam exists upstream: `ZeldaRunFrame(input)` and
 `ZeldaDrawPpuFrame(pixel_buffer, pitch, flags)` are SDL-free
 (`zelda_rtl.c`, `snes/ppu.c` contain no SDL calls), and
-`ZeldaRenderAudio()` is a pure render function the SDL audio callback
-pulls from. The fallback (SDL owns the delegate while a game runs, the
-PadMint/BlueWake pattern) was not needed for ALTTP.
+`ZeldaRenderAudio()` is a pure render function the launcher's
+AVAudioEngine source node pulls from. The fallback (SDL owns the
+delegate while a game runs, the PadMint/BlueWake pattern) was not
+needed for ALTTP.
 
 ## Entry point
 

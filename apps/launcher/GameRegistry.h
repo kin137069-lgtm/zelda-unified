@@ -3,6 +3,7 @@
 // show as "Not installed" until their phases land.
 
 #import <UIKit/UIKit.h>
+#import "ZELDAPadInput.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -21,6 +22,10 @@ typedef NS_ENUM(NSInteger, ZELDAGameStatus) {
 @property(nonatomic, copy, readonly) NSString *dataFileName;  // e.g. "zelda3_assets.dat"
 @property(nonatomic, copy, readonly) NSString *dataFileDescription;  // what the import needs
 @property(nonatomic, readonly) BOOL engineAvailable;  // NO until that game's phase lands
+// Which buttons the game actually uses (ZELDAPadInput.h): the overlay
+// only creates the buttons in this set, so a game never shows a button
+// it cannot use.
+@property(nonatomic, readonly) ZELDAPadButtonSet buttonSet;
 
 - (instancetype)initWithGameId:(NSString *)gameId
                          title:(NSString *)title
@@ -28,7 +33,8 @@ typedef NS_ENUM(NSInteger, ZELDAGameStatus) {
                    systemColor:(UIColor *)systemColor
                   dataFileName:(NSString *)dataFileName
            dataFileDescription:(NSString *)dataFileDescription
-               engineAvailable:(BOOL)engineAvailable;
+               engineAvailable:(BOOL)engineAvailable
+                     buttonSet:(ZELDAPadButtonSet)buttonSet;
 
 // The per-game folder in the app container (Documents/<gameId>).
 - (NSString *)dataDirectory;

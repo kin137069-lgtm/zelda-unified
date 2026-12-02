@@ -66,7 +66,22 @@ ZELDA_ALTTP_EXPORT bool zelda_alttp_validate_assets(const char *path);
 // Start the engine. data_dir must contain zelda3_assets.dat (validated
 // by the launcher first) and zelda3.ini; saves go to data_dir/saves/.
 // Returns 0 on success, non-zero with a short message in errbuf.
+// Audio: the engine renders its SPC audio through
+// zelda_alttp_render_audio() below — the launcher drives that from an
+// AVAudioEngine source node. SDL is never used for audio (its iOS
+// driver left the device paused forever on this phone: the device
+// starts paused and only upstream's main loop unpauses it, which this
+// host does not have — v0.1.1 was silent for exactly that reason).
 ZELDA_ALTTP_EXPORT int zelda_alttp_start(const char *data_dir, char *errbuf, size_t errbuf_size);
+
+// Render `frames` frames of audio (interleaved int16, `channels`
+// channels, at the 44100 Hz the shipped config uses) into buffer.
+// Safe to call from a real-time audio thread: it takes the same APU
+// mutex the frame step uses (SDL mutexes are recursive), and it fills
+// the buffer with silence when the engine is not started or is paused.
+// The launcher's AVAudioEngine source node calls this for every render
+// block; audio failure never blocks launch — worst case it is silent.
+ZELDA_ALTTP_EXPORT void zelda_alttp_render_audio(int16_t *buffer, int frames, int channels);
 
 // Run one frame with the given input bitmask, drawing the PPU frame into
 // pixels (ARGB8888, pitch bytes per row, at least 224 rows). No-op when

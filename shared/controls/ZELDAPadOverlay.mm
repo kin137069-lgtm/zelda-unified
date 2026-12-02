@@ -41,6 +41,17 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     UISlider *_sizeSlider;
     UISlider *_opacitySlider;
     UISwitch *_fixedDPadSwitch;
+    // The bar's drag handle (top strip) and collapse button, plus the
+    // small floating pill shown while the bar is collapsed. The bar is
+    // draggable by its handle and collapsible so no button is ever
+    // trapped underneath it; its position is saved per game with the
+    // other layout (identifier "EditorBar").
+    UIView *_editorBarHandle;
+    UIButton *_editorBarCollapseButton;
+    UIButton *_editorBarCollapsedButton;
+    BOOL _editorBarCollapsed;
+    BOOL _editorBarPositioned;           // the bar has a dragged/saved position
+    CGPoint _editorBarCenterNormalized;  // normalised centre in the safe area
     UIButton *_menuButton;
     NSTimer *_menuFadeTimer;
     BOOL _menuOpen;
@@ -112,17 +123,30 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 }
 
 - (void)buildControls {
-    // Face buttons (SNES set). The D-pad's four directions are visual
+    // Face buttons — only the ones in this game's button set. A game
+    // never shows a button it cannot use: NES/GB games get A/B +
+    // Start/Select, GBA adds L/R, SNES adds X/Y as well. Buttons not
+    // in the set are never created, so they take no space, take no
+    // touches, and never appear in the editor. The D-pad is always
+    // built (every game steers with it). Its four directions are visual
     // buttons inside the D-pad group — the overlay tracks the D-pad touch
     // itself, so a finger can slide between directions.
-    [self addButton:@"A" mask:ZELDAInputA identifier:@"A"];
-    [self addButton:@"B" mask:ZELDAInputB identifier:@"B"];
-    [self addButton:@"X" mask:ZELDAInputX identifier:@"X"];
-    [self addButton:@"Y" mask:ZELDAInputY identifier:@"Y"];
-    [self addButton:@"Start" mask:ZELDAInputStart identifier:@"Start"];
-    [self addButton:@"Select" mask:ZELDAInputSelect identifier:@"Select"];
-    [self addButton:@"L" mask:ZELDAInputL identifier:@"L"];
-    [self addButton:@"R" mask:ZELDAInputR identifier:@"R"];
+    if (ZELDAPadButtonSetHasButton(_buttonSet, ZELDAInputA))
+        [self addButton:@"A" mask:ZELDAInputA identifier:@"A"];
+    if (ZELDAPadButtonSetHasButton(_buttonSet, ZELDAInputB))
+        [self addButton:@"B" mask:ZELDAInputB identifier:@"B"];
+    if (ZELDAPadButtonSetHasButton(_buttonSet, ZELDAInputX))
+        [self addButton:@"X" mask:ZELDAInputX identifier:@"X"];
+    if (ZELDAPadButtonSetHasButton(_buttonSet, ZELDAInputY))
+        [self addButton:@"Y" mask:ZELDAInputY identifier:@"Y"];
+    if (ZELDAPadButtonSetHasButton(_buttonSet, ZELDAInputStart))
+        [self addButton:@"Start" mask:ZELDAInputStart identifier:@"Start"];
+    if (ZELDAPadButtonSetHasButton(_buttonSet, ZELDAInputSelect))
+        [self addButton:@"Select" mask:ZELDAInputSelect identifier:@"Select"];
+    if (ZELDAPadButtonSetHasButton(_buttonSet, ZELDAInputL))
+        [self addButton:@"L" mask:ZELDAInputL identifier:@"L"];
+    if (ZELDAPadButtonSetHasButton(_buttonSet, ZELDAInputR))
+        [self addButton:@"R" mask:ZELDAInputR identifier:@"R"];
 
     _dpadGroup = [UIView new];
     _dpadGroup.accessibilityLabel = @"D-pad";
@@ -226,6 +250,47 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     _editorBar.layer.cornerRadius = 12.0;
     _editorBar.hidden = YES;
     [self addSubview:_editorBar];
+
+    // Drag handle: the top strip of the bar. Dragging it moves the
+    // whole bar, so a button trapped underneath it can always be
+    // reached. The "Hide" button collapses the bar to a small floating
+    // pill (also draggable) instead.
+    _editorBarHandle = [[UIView alloc] initWithFrame:CGRectZero];
+    _editorBarHandle.backgroundColor = [UIColor colorWithWhite:0.22 alpha:1.0];
+    _editorBarHandle.layer.cornerRadius = 8.0;
+    [_editorBar addSubview:_editorBarHandle];
+    UILabel *grip = [[UILabel alloc] initWithFrame:CGRectZero];
+    grip.text = @"≡  Drag to move the bar";
+    grip.textColor = [UIColor colorWithWhite:0.85 alpha:1.0];
+    grip.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightSemibold];
+    grip.textAlignment = NSTextAlignmentCenter;
+    [_editorBarHandle addSubview:grip];
+    UIPanGestureRecognizer *barDrag = [[UIPanGestureRecognizer alloc] initWithTarget:self
+                                                                              action:@selector(editorBarDragged:)];
+    [_editorBarHandle addGestureRecognizer:barDrag];
+    _editorBarCollapseButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_editorBarCollapseButton setTitle:@"⌄ Hide" forState:UIControlStateNormal];
+    _editorBarCollapseButton.titleLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightSemibold];
+    [_editorBarCollapseButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    [_editorBarCollapseButton addTarget:self action:@selector(toggleEditorBarCollapsed)
+                       forControlEvents:UIControlEventTouchUpInside];
+    [_editorBarHandle addSubview:_editorBarCollapseButton];
+
+    // The pill shown while the bar is collapsed: tapping it brings the
+    // bar back; dragging it moves it out of the way like the bar.
+    _editorBarCollapsedButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_editorBarCollapsedButton setTitle:@"☰ Edit bar" forState:UIControlStateNormal];
+    _editorBarCollapsedButton.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
+    [_editorBarCollapsedButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    _editorBarCollapsedButton.backgroundColor = [UIColor colorWithWhite:0.1 alpha:0.92];
+    _editorBarCollapsedButton.layer.cornerRadius = 16.0;
+    _editorBarCollapsedButton.hidden = YES;
+    [_editorBarCollapsedButton addTarget:self action:@selector(toggleEditorBarCollapsed)
+                        forControlEvents:UIControlEventTouchUpInside];
+    UIPanGestureRecognizer *pillDrag = [[UIPanGestureRecognizer alloc] initWithTarget:self
+                                                                               action:@selector(editorBarPillDragged:)];
+    [_editorBarCollapsedButton addGestureRecognizer:pillDrag];
+    [self addSubview:_editorBarCollapsedButton];
 
     _editorHint = [[UILabel alloc] initWithFrame:CGRectZero];
     _editorHint.text = @"Drag to move · pinch to resize · trash removes · + restores";
@@ -527,6 +592,15 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     return path;
 }
 
+// Place one face button at its default (or saved) spot; a button not
+// in this game's set was never created, so there is nothing to place.
+- (void)placeButtonWithMask:(uint32_t)mask identifier:(NSString *)identifier defaultFrame:(CGRect)frame {
+    ZELDABubbleButton *button = [self buttonWithMask:mask];
+    if (button == nil)
+        return;
+    [self place:button identifier:identifier defaultFrame:frame];
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect safe = [self safeArea];
@@ -534,21 +608,21 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     (void)w; (void)h;
     // Defaults are landscape positions (the game screen is landscape).
     // Sizes are in points; the per-control saved scale multiplies them.
-    [self place:[self buttonWithMask:ZELDAInputA] identifier:@"A"
+    [self placeButtonWithMask:ZELDAInputA identifier:@"A"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.905, 0.72, 64, 64)];
-    [self place:[self buttonWithMask:ZELDAInputB] identifier:@"B"
+    [self placeButtonWithMask:ZELDAInputB identifier:@"B"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.825, 0.83, 56, 56)];
-    [self place:[self buttonWithMask:ZELDAInputX] identifier:@"X"
+    [self placeButtonWithMask:ZELDAInputX identifier:@"X"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.875, 0.55, 52, 52)];
-    [self place:[self buttonWithMask:ZELDAInputY] identifier:@"Y"
+    [self placeButtonWithMask:ZELDAInputY identifier:@"Y"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.795, 0.63, 52, 52)];
-    [self place:[self buttonWithMask:ZELDAInputStart] identifier:@"Start"
+    [self placeButtonWithMask:ZELDAInputStart identifier:@"Start"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.56, 0.93, 72, 30)];
-    [self place:[self buttonWithMask:ZELDAInputSelect] identifier:@"Select"
+    [self placeButtonWithMask:ZELDAInputSelect identifier:@"Select"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.44, 0.93, 72, 30)];
-    [self place:[self buttonWithMask:ZELDAInputL] identifier:@"L"
+    [self placeButtonWithMask:ZELDAInputL identifier:@"L"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.06, 0.07, 56, 28)];
-    [self place:[self buttonWithMask:ZELDAInputR] identifier:@"R"
+    [self placeButtonWithMask:ZELDAInputR identifier:@"R"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.94, 0.07, 56, 28)];
     // Don't re-place the D-pad mid-touch: in floating mode its position
     // is the thumb's landing spot, not its saved/default spot.
@@ -562,10 +636,27 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 
     _gridView.frame = self.bounds;
     _menuButton.frame = CGRectMake(CGRectGetMaxX(safe) - 40.0 - 12.0, CGRectGetMinY(safe) + 12.0, 40.0, 40.0);
+    // The editor bar: default is centred near the bottom, but a dragged
+    // or saved position wins — layout passes must never snap it back,
+    // or dragging it would be pointless.
     CGFloat editorWidth = MIN(560.0, CGRectGetWidth(safe) - 24.0);
-    _editorBar.frame = CGRectMake(CGRectGetMidX(safe) - editorWidth * 0.5,
-                                  CGRectGetMaxY(safe) - 132.0, editorWidth, 120.0);
+    CGFloat editorHeight = 132.0;
+    CGRect editorFrame;
+    if (_editorBarPositioned) {
+        editorFrame = CGRectMake(CGRectGetMinX(safe) + _editorBarCenterNormalized.x * safe.size.width - editorWidth * 0.5,
+                                 CGRectGetMinY(safe) + _editorBarCenterNormalized.y * safe.size.height - editorHeight * 0.5,
+                                 editorWidth, editorHeight);
+    } else {
+        editorFrame = CGRectMake(CGRectGetMidX(safe) - editorWidth * 0.5,
+                                 CGRectGetMaxY(safe) - editorHeight - 12.0, editorWidth, editorHeight);
+    }
+    _editorBar.frame = [self clampedEditorBarFrame:editorFrame inSafe:safe];
     [self layoutEditorBar];
+    // The collapsed pill sits where the bar is, so it is easy to find.
+    _editorBarCollapsedButton.frame = CGRectMake(
+        MAX(CGRectGetMinX(safe), MIN(CGRectGetMaxX(safe) - 120.0, _editorBar.center.x - 60.0)),
+        MAX(CGRectGetMinY(safe), MIN(CGRectGetMaxY(safe) - 36.0, _editorBar.center.y - 18.0)),
+        120.0, 36.0);
     // The floating D-pad follows its touch; the fixed one follows its place.
     if (_dpadTouch == nil) {
         if (self.settings.fixedDPad)
@@ -576,10 +667,40 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     [self updateAppearance];
 }
 
+// Clamp a bar frame to the safe area, and keep it off the ⋯ menu
+// button: the bar must never cover the menu, so when it would overlap,
+// it is pushed below the menu button (or above it when there is no
+// room below).
+- (CGRect)clampedEditorBarFrame:(CGRect)frame inSafe:(CGRect)safe {
+    CGFloat w = MIN(frame.size.width, safe.size.width);
+    CGFloat h = MIN(frame.size.height, safe.size.height);
+    CGFloat x = MAX(CGRectGetMinX(safe), MIN(CGRectGetMaxX(safe) - w, frame.origin.x));
+    CGFloat y = MAX(CGRectGetMinY(safe), MIN(CGRectGetMaxY(safe) - h, frame.origin.y));
+    CGRect out = CGRectMake(x, y, w, h);
+    if (CGRectIntersectsRect(out, _menuButton.frame)) {
+        CGFloat below = CGRectGetMaxY(_menuButton.frame) + 8.0;
+        if (below + h <= CGRectGetMaxY(safe)) {
+            out.origin.y = below;
+        } else {
+            out.origin.y = MAX(CGRectGetMinY(safe), CGRectGetMinY(_menuButton.frame) - 8.0 - h);
+        }
+    }
+    return out;
+}
+
 - (void)layoutEditorBar {
     CGFloat pad = 10.0;
+    // Row 0: the drag handle strip (grip label + Hide button).
+    _editorBarHandle.frame = CGRectMake(0.0, 0.0, _editorBar.bounds.size.width, 24.0);
+    for (UIView *v in _editorBarHandle.subviews) {
+        if ([v isKindOfClass:UILabel.class])
+            v.frame = CGRectMake(8.0, 0.0, _editorBarHandle.bounds.size.width - 96.0, 24.0);
+        else if ([v isKindOfClass:UIButton.class])
+            v.frame = CGRectMake(_editorBarHandle.bounds.size.width - 84.0, 2.0, 76.0, 20.0);
+    }
+    // Row 1: the five bar buttons, below the handle.
     CGFloat bw = (_editorBar.bounds.size.width - pad * 2 - 4 * 8.0) / 5.0;
-    CGFloat y = pad;
+    CGFloat y = 24.0 + 8.0;
     NSArray<UIButton *> *barButtons = [self editorBarButtons];
     for (NSUInteger i = 0; i < barButtons.count; i++) {
         barButtons[i].frame = CGRectMake(pad + i * (bw + 8.0), y, bw, 30.0);
@@ -662,7 +783,10 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         : [UIColor colorWithRed:1.0 green:0.78 blue:0.20 alpha:0.95]).CGColor;
     _dpadGroup.layer.borderWidth = _editing ? (_selected == _dpadGroup ? 4.0 : 3.0) : 0.0;
     _gridView.hidden = !_editing || !self.settings.editorGrid;
-    _editorBar.hidden = !_editing;
+    _editorBar.hidden = !_editing || _editorBarCollapsed;
+    // While the bar is collapsed, the floating pill takes its place —
+    // tap it to bring the bar back, drag it to move it out of the way.
+    _editorBarCollapsedButton.hidden = !_editing || !_editorBarCollapsed;
     _menuButton.alpha = _editing || _menuOpen ? 1.0 : _menuButton.alpha;
 }
 
@@ -691,6 +815,18 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         _opacitySlider.value = (float)self.settings.opacity;
         _fixedDPadSwitch.on = self.settings.fixedDPad;
         _editorHint.text = @"Drag to move · pinch to resize · trash removes · + restores";
+        // Entering the editor always expands the bar, at its saved
+        // position when one was dragged before.
+        _editorBarCollapsed = NO;
+        NSString *savedBar = [self.settings savedOriginForIdentifier:@"EditorBar"];
+        if (savedBar != nil) {
+            _editorBarCenterNormalized = CGPointFromString(savedBar);
+            _editorBarPositioned = YES;
+        } else {
+            _editorBarPositioned = NO;
+        }
+    } else {
+        _editorBarCollapsed = NO;
     }
     [self setNeedsLayout];
     [self updateAppearance];
@@ -698,6 +834,69 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 
 - (void)editorDone {
     [self setEditing:NO];
+}
+
+// ---------------------------------------------------------------- editor bar
+// The bar drags by its top handle and collapses to a floating pill, so
+// no button is ever trapped underneath it. The bar's position is saved
+// per game (identifier "EditorBar") and restored on the next edit;
+// Reset clears it along with the rest of the layout.
+
+- (void)toggleEditorBarCollapsed {
+    if (!_editing)
+        return;
+    _editorBarCollapsed = !_editorBarCollapsed;
+    [self updateAppearance];
+}
+
+- (void)editorBarDragged:(UIPanGestureRecognizer *)drag {
+    if (!_editing)
+        return;
+    if (drag.state == UIGestureRecognizerStateChanged) {
+        CGPoint t = [drag translationInView:self];
+        CGPoint c = _editorBar.center;
+        c.x += t.x;
+        c.y += t.y;
+        [drag setTranslation:CGPointZero inView:self];
+        CGRect safe = [self safeArea];
+        CGRect f = [self clampedEditorBarFrame:CGRectMake(c.x - _editorBar.bounds.size.width * 0.5,
+                                                          c.y - _editorBar.bounds.size.height * 0.5,
+                                                          _editorBar.bounds.size.width,
+                                                          _editorBar.bounds.size.height)
+                                        inSafe:safe];
+        _editorBar.frame = f;
+        _editorBarCenterNormalized = CGPointMake((CGRectGetMidX(f) - CGRectGetMinX(safe)) / safe.size.width,
+                                                 (CGRectGetMidY(f) - CGRectGetMinY(safe)) / safe.size.height);
+        _editorBarPositioned = YES;
+    } else if (drag.state == UIGestureRecognizerStateEnded ||
+               drag.state == UIGestureRecognizerStateCancelled) {
+        [self.settings saveOrigin:_editorBarCenterNormalized forIdentifier:@"EditorBar"];
+    }
+}
+
+- (void)editorBarPillDragged:(UIPanGestureRecognizer *)drag {
+    if (!_editing)
+        return;
+    if (drag.state == UIGestureRecognizerStateChanged) {
+        CGPoint t = [drag translationInView:self];
+        CGPoint c = _editorBarCollapsedButton.center;
+        c.x += t.x;
+        c.y += t.y;
+        [drag setTranslation:CGPointZero inView:self];
+        CGRect safe = [self safeArea];
+        CGFloat hw = _editorBarCollapsedButton.bounds.size.width * 0.5;
+        CGFloat hh = _editorBarCollapsedButton.bounds.size.height * 0.5;
+        c.x = MAX(CGRectGetMinX(safe) + hw, MIN(CGRectGetMaxX(safe) - hw, c.x));
+        c.y = MAX(CGRectGetMinY(safe) + hh, MIN(CGRectGetMaxY(safe) - hh, c.y));
+        _editorBarCollapsedButton.center = c;
+        // Expanding puts the bar where the pill is.
+        _editorBarCenterNormalized = CGPointMake((c.x - CGRectGetMinX(safe)) / safe.size.width,
+                                                 (c.y - CGRectGetMinY(safe)) / safe.size.height);
+        _editorBarPositioned = YES;
+    } else if (drag.state == UIGestureRecognizerStateEnded ||
+               drag.state == UIGestureRecognizerStateCancelled) {
+        [self.settings saveOrigin:_editorBarCenterNormalized forIdentifier:@"EditorBar"];
+    }
 }
 
 - (void)addEditGestures:(UIView *)view {
@@ -845,6 +1044,10 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     [self.settings resetLayout];
     _selected = nil;
     _sizeSlider.enabled = NO;
+    // Reset also clears the bar's saved position (it lives in the same
+    // origins dict) and re-expands it at the default spot.
+    _editorBarPositioned = NO;
+    _editorBarCollapsed = NO;
     [self setNeedsLayout];
 }
 
