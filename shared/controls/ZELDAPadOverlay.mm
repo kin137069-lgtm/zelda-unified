@@ -129,9 +129,11 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     button.accessibilityIdentifier = identifier;
     // Picture icons on the action buttons (see ZELDAButtonIcon.m for
     // the mapping): the sword on B, the item picture on the item-use
-    // button, II on Start. The picture replaces the letter; other
-    // buttons keep their letters. The icon is a subview, so it moves,
-    // resizes and fades with the button in the editor too.
+    // button. Start and Select keep their text labels (v0.1.5: the
+    // user asked for the word "Start", not the II glyph). The picture
+    // replaces the letter; other buttons keep their letters. The icon
+    // is a subview, so it moves, resizes and fades with the button in
+    // the editor too.
     ZELDAButtonIcon icon = ZELDAButtonIconForGameButton(_gameId, mask);
     if (icon != ZELDAButtonIconNone) {
         [button setButtonIcon:icon];

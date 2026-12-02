@@ -28,7 +28,11 @@
 //     the feature). v0.1.3 hides them for ALTTP (a button-set change,
 //     not an icon change).
 //   Start = pause: hud.c:617 opens the inventory/pause subscreen
-//     (overworld_map_state = 5). It gets the reference's II glyph.
+//     (overworld_map_state = 5). v0.1.5: it keeps its TEXT label
+//     ("Start") — the user asked for the word, not the II glyph.
+//     The II glyph (v0.1.4) is gone: with no glyph there is nothing
+//     to cover the middle of the word, so the overlap bug is gone
+//     with it.
 //   Select = save/quit dialogue (messaging.c DisplaySelectMenu, the
 //     save-and-quit text box). It keeps its text label: the pill is
 //     small and the function varies per game.
@@ -55,34 +59,29 @@ ZELDAButtonIcon ZELDAButtonIconForGameButton(NSString *gameId, uint32_t mask) {
     if ([gameId isEqualToString:@"alttp"]) {
         if (mask == ZELDAInputB) return ZELDAButtonIconSword;
         if (mask == ZELDAInputY) return ZELDAButtonIconBomb;
-        if (mask == ZELDAInputStart) return ZELDAButtonIconPause;
         return ZELDAButtonIconNone;
     }
     if ([gameId isEqualToString:@"zelda1"]) {
-        // NES Zelda 1: B sword, A use item, Start pause.
+        // NES Zelda 1: B sword, A use item. Start keeps its text.
         if (mask == ZELDAInputB) return ZELDAButtonIconSword;
         if (mask == ZELDAInputA) return ZELDAButtonIconBomb;
-        if (mask == ZELDAInputStart) return ZELDAButtonIconPause;
         return ZELDAButtonIconNone;
     }
     if ([gameId isEqualToString:@"zelda2"]) {
-        // Zelda II: B sword (attack), A jump, Start pause.
+        // Zelda II: B sword (attack), A jump. Start keeps its text.
         if (mask == ZELDAInputB) return ZELDAButtonIconSword;
-        if (mask == ZELDAInputStart) return ZELDAButtonIconPause;
         return ZELDAButtonIconNone;
     }
     if ([gameId isEqualToString:@"la"]) {
         // Link's Awakening: A/B are the two item slots; sword on B,
-        // item on A in the usual setup. Start pause.
+        // item on A in the usual setup. Start keeps its text.
         if (mask == ZELDAInputB) return ZELDAButtonIconSword;
         if (mask == ZELDAInputA) return ZELDAButtonIconBomb;
-        if (mask == ZELDAInputStart) return ZELDAButtonIconPause;
         return ZELDAButtonIconNone;
     }
     if ([gameId isEqualToString:@"tmc"]) {
-        // Minish Cap: B sword, A context action, Start pause.
+        // Minish Cap: B sword, A context action. Start keeps its text.
         if (mask == ZELDAInputB) return ZELDAButtonIconSword;
-        if (mask == ZELDAInputStart) return ZELDAButtonIconPause;
         return ZELDAButtonIconNone;
     }
     // earthbound (and anything unknown): letters only. No sword in

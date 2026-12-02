@@ -17,7 +17,8 @@ typedef NS_ENUM(NSInteger, ZELDAButtonIcon) {
     ZELDAButtonIconNone = 0,  // no picture: the letter title shows
     ZELDAButtonIconSword,     // the sword button (B in the sword games)
     ZELDAButtonIconBomb,      // the item-use button (generic item)
-    ZELDAButtonIconPause,     // Start — the pause/menu button (II)
+    ZELDAButtonIconPause,     // II pause glyph (unused since v0.1.5:
+                               // Start shows its text "Start" now)
     // The ALTTP item-use pictures (Y shows the equipped item, live):
     ZELDAButtonIconBoomerang,
     ZELDAButtonIconBow,
