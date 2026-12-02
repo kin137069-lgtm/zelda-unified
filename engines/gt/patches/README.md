@@ -128,10 +128,50 @@ the app — the self-heal path is pinned off on iOS (strict-static +
 beside it is untouched (it compiles on iOS; it just never runs).
 The Linux/macOS `system()` path is unchanged.
 
+## Patch 6 — direct native-program selection (Phase 9, GT Advance 3)
+
+Files: `src/runtime/runtime.h`, `src/runtime/runtime.cpp`
+
+GT Advance 2 and GT Advance 3 are two separately generated native
+programs in one executable. Upstream's only selection mechanism is
+the mods catalog (`RunOptions::mod_native_programs`): it needs the
+mods runtime (`GBARECOMP_ENABLE_MODS`, off by default) plus a package
+catalog on disk (`mod_runtime_initialize` scans `<exe>/mods/packages`,
+creating it — on iOS the executable dir is the read-only signed .app
+bundle, so the catalog would have to be shipped inside the bundle)
+plus a `prepare_mod_rom_data` callback. That is the right mechanism
+for user-installed mod packages; it is the wrong mechanism for
+shipping two first-party games in one app.
+
+So `RunOptions` gains `select_native_program` (null keeps the stock
+unprefixed program), and `run_game()` installs it after ROM
+verification, next to the catalog selection. A pre-installed
+selection cannot be used instead: `run_game()` clears any selection
+at entry and resets it on every return path — the entry clear is
+what protects GT Advance 2 from a stale GT Advance 3 selection in
+the same process, and it is why the in-run selection point matters.
+Validation is loud: a missing/empty dispatch table, or a direct
+selection combined with a catalog selection, fails the run (return
+1) — a wrong-game silent run must never happen.
+
+GT Advance 3 is generated with `--output-prefix gt3_` (symbols
+`gt3_gf_*`, `gt3_kDispatchTable`, descriptor `gt3_kNativeProgram`;
+no auto-registration static initializers — those only emit for the
+unprefixed table symbol) and selected by `gt3_start()` via this
+field. Verified on Linux (prefixed verification host,
+`~/workspace/zelda-unified/gt-spike/gt3-host-prefixed/`): the host
+links both programs, selects GT3, and re-runs the spike's strict-
+static race path (16,000 frames, FULLY_STATIC, 0 misses) and save
+path (19,000 frames, 512-byte EEPROM written and reloaded) — see
+`~/workspace/zelda-unified/phase9-notes.md`. A third program (e.g.
+Colin McRae Rally 2.0, phase 10) reuses this patch unchanged: generate
+with its own `--output-prefix`, add its descriptor to its host's
+`select_native_program`.
+
 ## Re-vendoring
 
 To update the framework: copy the new upstream tree over
 `engines/gt/gbarecomp/` with the same exclusions, then re-apply the
-five patches above (they are small and self-contained; the diffs
+six patches above (they are small and self-contained; the diffs
 against 75540b2 are the reference). Re-run the 7,000-frame TCP drive
 and the `flush_save` probe before calling it done.
