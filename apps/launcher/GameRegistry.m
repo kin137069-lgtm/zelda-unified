@@ -2,6 +2,7 @@
 
 #import "GameRegistry.h"
 #import "zelda_alttp_host.h"
+#import "earthbound_host.h"
 
 @implementation ZELDAGame
 
@@ -58,9 +59,13 @@
     if (path == nil)
         return ZELDAGameStatusNeedsFile;
     // The ALTTP engine validates the file's header (signature + 165
-    // assets + offset walk) before it ever starts.
+    // assets + offset walk) before it ever starts; the EarthBound
+    // engine validates the pack by decoding it and hashing the
+    // reconstructed image against the USA ROM.
     if ([self.gameId isEqualToString:@"alttp"])
         return zelda_alttp_validate_assets(path.UTF8String) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
+    if ([self.gameId isEqualToString:@"earthbound"])
+        return earthbound_validate_pack(path.UTF8String) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
     return ZELDAGameStatusNeedsFile;
 }
 
@@ -125,9 +130,9 @@
                                         title:@"EarthBound"
                                        system:@"SNES"
                                   systemColor:[UIColor colorWithRed:0.60 green:0.15 blue:0.20 alpha:1.0]
-                                 dataFileName:@"earthbound.sfc"
-                          dataFileDescription:@"EarthBound (USA) (.sfc)"
-                              engineAvailable:NO
+                                 dataFileName:@"earthbound.ebpak"
+                          dataFileDescription:@"EarthBound (USA) (.sfc/.smc) — the app checks it and builds the game file on your phone"
+                              engineAvailable:YES
                                     buttonSet:ZELDAPadButtonSetSNES],
         ];
     });

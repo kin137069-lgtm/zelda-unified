@@ -1,0 +1,11 @@
+* text=auto
+*.sh text eol=lf
+*.bat text eol=crlf
+*.exe binary
+*.dll binary
+launchers/linux/bin/eb_cpp binary
+*.so.* binary
+*.zip binary
+*.vbs text eol=crlf
+*.png binary
+*.ico binary

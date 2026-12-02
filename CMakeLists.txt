@@ -82,6 +82,34 @@ set_target_properties(zelda3 PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)
 add_dependencies(zelda3 sdl2_ep)
 target_link_libraries(zelda3 PRIVATE SDL2)
 
+# ------------------------------------------------------- EarthBound
+# TheRunaway5/Phase-Distorter v0.5 @ d6b5802, MIT. Static
+# recompilation with an SDL-free session library; the iOS host blits
+# the 256x224 framebuffer into the shared Metal view (see
+# engines/earthbound/README.md). No upstream files modified.
+# With these three set, the vendored build needs no Python, no
+# ca65/ld65, no SDL2, no new workflow toolchain step.
+set(EB_BUILD_FRONTEND OFF CACHE BOOL "" FORCE)
+set(EB_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(EB_PREGENERATED_DIR ${CMAKE_CURRENT_SOURCE_DIR}/engines/earthbound/phase-distorter/generated CACHE PATH "" FORCE)
+add_subdirectory(engines/earthbound/phase-distorter/cpp)
+
+# The iOS glue: the earthbound_* C API the launcher calls (see
+# engines/earthbound/host/earthbound_host.h). C++20, hidden symbol
+# visibility; only the earthbound_* symbols are exported.
+add_library(earthbound_host STATIC
+  engines/earthbound/host/earthbound_host.cpp
+)
+target_include_directories(earthbound_host PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/engines/earthbound/host
+)
+target_compile_options(earthbound_host PRIVATE -fvisibility=hidden)
+set_target_properties(earthbound_host PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
+# eb_core already carries asset_profiles() (generated_assets.cpp is in
+# EB_CORE_GENERATED_SOURCES); eb_native_asset_profiles is NOT linked.
+# eb_video / eb_desktop / eb_imgui are never built (frontend off).
+target_link_libraries(earthbound_host PUBLIC eb_session eb_core eb_assets)
+
 # ---------------------------------------------------------------- launcher
 add_executable(ZeldaUnified MACOSX_BUNDLE
   apps/launcher/main.m
@@ -103,11 +131,13 @@ set_source_files_properties(engines/alttp/zelda3.ini PROPERTIES MACOSX_PACKAGE_L
 target_sources(ZeldaUnified PRIVATE engines/alttp/zelda3.ini)
 target_include_directories(ZeldaUnified PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/engines/alttp/host
+  ${CMAKE_CURRENT_SOURCE_DIR}/engines/earthbound/host
   ${CMAKE_CURRENT_SOURCE_DIR}/shared/controls
   ${CMAKE_CURRENT_SOURCE_DIR}/apps/launcher
 )
 target_link_libraries(ZeldaUnified PRIVATE
   zelda3
+  earthbound_host
   SDL2
   "-framework UIKit"
   "-framework Foundation"

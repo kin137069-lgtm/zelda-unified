@@ -8,6 +8,7 @@ See the per-component notes below.
 | Component | Licence | Notes |
 |---|---|---|
 | A Link to the Past — `snesrev/zelda3` @ `45a149d8` | **MIT** (+ bundled Opus BSD-style licence text, see `engines/alttp/LICENSE.txt`) | Permissive; keep the notice. Covers the code, not Nintendo's game data — the ROM and `zelda3_assets.dat` must never be redistributed or committed. Private one-app build, including modification and combining: allowed. |
+| EarthBound — `TheRunaway5/Phase-Distorter` v0.5 @ `d6b5802` | **MIT** (in-repo `LICENSE`, Copyright 2026 TheRunaway5) | Permissive; keep the notice. Covers the code, not Nintendo's game data — the ROM and `earthbound.ebpak` must never be redistributed or committed. Private one-app build, including modification and combining: allowed. |
 | SDL2 2.30.11 | **zlib** | Permissive; used audio-only. |
 
 ## Shared controls

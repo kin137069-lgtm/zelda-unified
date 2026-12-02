@@ -3,6 +3,7 @@
 #import "GameImportViewController.h"
 #import "EngineHostViewController.h"
 #import "zelda_alttp_host.h"
+#import "earthbound_host.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 @interface GameImportViewController () <UIDocumentPickerDelegate>
@@ -41,17 +42,34 @@
     [scroll addSubview:needLabel];
     y += 76.0;
 
-    UILabel *howLabel = [self labelWithText:
-        @"How to get this file (once, on your PC):\n"
-         "1. Install Python, then run: pip install Pillow PyYAML\n"
-         "2. Get the zelda3 source (snesrev/zelda3) and put your USA "
-         "A Link to the Past ROM next to it as zelda3.sfc\n"
-         "3. Run: python assets\\restool.py --extract-from-rom\n"
-         "4. That writes zelda3_assets.dat (about 0.7 MB). Send it to "
-         "this phone (Files, AirDrop or Drive) and choose it below.\n\n"
-         "The ROM itself cannot be imported — only the generated "
-         "zelda3_assets.dat. Nothing is uploaded anywhere; the file "
-         "stays in this app's folder on your phone."
+    // Per-game instructions: ALTTP needs a generated .dat (the ROM
+    // itself cannot be imported); EarthBound takes the ROM itself and
+    // builds the game file on the phone.
+    NSString *howText = nil;
+    if ([self.game.gameId isEqualToString:@"earthbound"]) {
+        howText = @"How to get this file (once):\n"
+                   "Send your own EarthBound (USA) ROM to this phone "
+                   "(Files, AirDrop or Drive) as .sfc — or .smc if it "
+                   "has a 512-byte copier header — and choose it below.\n\n"
+                   "The app checks the file (SHA-256 a8fe2226…) and "
+                   "builds the game file on your phone. Only the "
+                   "unmodified USA dump is accepted; any other version "
+                   "is rejected. The ROM itself is not kept afterwards — "
+                   "only the built game file stays in this app's folder. "
+                   "Nothing is uploaded anywhere.";
+    } else {
+        howText = @"How to get this file (once, on your PC):\n"
+                   "1. Install Python, then run: pip install Pillow PyYAML\n"
+                   "2. Get the zelda3 source (snesrev/zelda3) and put your USA "
+                   "A Link to the Past ROM next to it as zelda3.sfc\n"
+                   "3. Run: python assets\\restool.py --extract-from-rom\n"
+                   "4. That writes zelda3_assets.dat (about 0.7 MB). Send it to "
+                   "this phone (Files, AirDrop or Drive) and choose it below.\n\n"
+                   "The ROM itself cannot be imported — only the generated "
+                   "zelda3_assets.dat. Nothing is uploaded anywhere; the file "
+                   "stays in this app's folder on your phone.";
+    }
+    UILabel *howLabel = [self labelWithText:howText
                             font:[UIFont systemFontOfSize:15.0]];
     howLabel.frame = CGRectMake(pad, y, w, 260.0);
     [scroll addSubview:howLabel];
@@ -127,7 +145,10 @@
         _statusLabel.text = @"✓ Game file ready — tap Play.";
         _statusLabel.textColor = [UIColor systemGreenColor];
     } else if ([self.game dataFilePath] != nil) {
-        _statusLabel.text = @"The file in place is not a valid zelda3_assets.dat — choose the right one.";
+        if ([self.game.gameId isEqualToString:@"earthbound"])
+            _statusLabel.text = @"The file in place is not a valid EarthBound game file — import your USA ROM again.";
+        else
+            _statusLabel.text = @"The file in place is not a valid zelda3_assets.dat — choose the right one.";
         _statusLabel.textColor = [UIColor systemRedColor];
     } else {
         _statusLabel.text = @"No game file imported yet.";
@@ -155,6 +176,29 @@
     [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:&error];
     NSString *dest = [dir stringByAppendingPathComponent:self.game.dataFileName];
     // Validate before replacing: a bad file must never clobber a good one.
+    // EarthBound differs from ALTTP: the picked file is the ROM itself,
+    // which the engine checks and converts into the game file — the ROM
+    // is never copied into the folder.
+    if ([self.game.gameId isEqualToString:@"earthbound"]) {
+        if (!earthbound_validate_rom(url.path.UTF8String)) {
+            if (access)
+                [url stopAccessingSecurityScopedResource];
+            [self showError:@"That file is not the EarthBound (USA) ROM. It must be the unmodified USA dump (SHA-256 a8fe2226…) — .sfc, or .smc with a 512-byte copier header."];
+            return;
+        }
+        char errbuf[256] = {0};
+        if (earthbound_import_rom(url.path.UTF8String, dest.UTF8String,
+                                  errbuf, sizeof(errbuf)) != 0) {
+            if (access)
+                [url stopAccessingSecurityScopedResource];
+            [self showError:[NSString stringWithFormat:@"Could not build the game file: %s", errbuf]];
+            return;
+        }
+        if (access)
+            [url stopAccessingSecurityScopedResource];
+        [self refreshStatus];
+        return;
+    }
     BOOL valid = NO;
     if ([self.game.gameId isEqualToString:@"alttp"])
         valid = zelda_alttp_validate_assets(url.path.UTF8String);

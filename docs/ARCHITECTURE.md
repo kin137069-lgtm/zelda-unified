@@ -110,3 +110,73 @@ cycles because nothing is re-allocated.
 `[Features]` off, `EnableMSU = false`. The widescreen/enhanced paths
 carry the known RAM-mismatch bug reports (upstream #246, #255, #245,
 #242); the stock path is the fully-playable one.
+
+## Phase 7: EarthBound (Phase Distorter v0.5 @ d6b5802)
+
+EarthBound joins the app as a second engine beside ALTTP, on branch
+`phase-7-earthbound`. The shape is the same (one static-library set
++ the `earthbound_*` C API in `engines/earthbound/host/`), but the
+engine and its lifecycle differ in five ways:
+
+- **Static recompilation, not a C port.** The game code runs as
+  compiled C++; the SNES hardware around it (CPU model, bus, PPU,
+  SPC, DSP) is emulated in C++. No JIT, no interpreter of ROM bytes
+  at runtime. The shipped path is the **compatibility runtime**;
+  the in-progress native engine / `NativeSession` route is out of
+  scope.
+- **SDL-free session.** `eb::GameSession` takes explicit controller
+  input and has no host clock, SDL window, input polling, file
+  access, or presentation-rate policy. `advance_frame(buttons)`
+  steps one 60.0988 Hz frame, `native_pixels()` hands over the
+  256×224 `0xAARRGGBB` framebuffer, `take_audio_samples()` returns
+  stereo int16 PCM at **32,000 Hz** — so the host runs a second
+  AVAudioEngine node at 32 kHz beside ALTTP's 44.1 kHz node (the
+  engine is rebuilt when the rate changes). The OpenGL presenter
+  (`frame_presenter.cpp`) is never built; the host blits into the
+  shared Metal view exactly as ALTTP does (alpha forced to 0xFF).
+  Ship 256×224 native 4:3 — no widescreen, CRT filter,
+  photosensitivity filter, direct rendering, or native sprite
+  runtime.
+- **Pacing is upstream's.** The glue reuses `eb::FramePacer`
+  (60.09881389744051 Hz, header-only) and steps 0/1/2 frames per
+  display-link tick by deadline, cap 2. Do not step 1/tick and hope:
+  the drift is ~0.0988 frames/second, unbounded.
+- **Real teardown.** `GameSession` has a real destructor, so
+  `earthbound_stop()` destroys the session outright (SRAM saved
+  first) — unlike zelda3, which stays resident. Quitting to the
+  picker and relaunching rebuilds the session from the kept image +
+  SRAM, back at the title screen. Engine faults (STP / unknown code)
+  throw out of `advance_frame`; the glue catches them, destroys
+  the session, and the host parks the game with the message — a
+  fault never corrupts a save (SRAM is only written on
+  quit/background, never mid-frame).
+- **The game file is built on the phone.** The user imports their
+  own EarthBound (USA) ROM (`.sfc`/`.smc`) in the import screen;
+  the engine hash-gates it (SHA-256 `a8fe2226…` — the only dump
+  accepted) and writes `Documents/earthbound/earthbound.ebpak`
+  (magic `EBCDATA1`, asset ranges only, atomic replace). The donor
+  ROM is never kept afterwards and never modified. Saves live in
+  `Documents/earthbound/earthbound.srm` (8,192 bytes, atomic
+  replace). There is no bundled copy and no merged-IPA pattern for
+  this game: the ROM is his file, imported on the phone, never in
+  git or CI.
+
+Input is the full SNES set (letters only — EarthBound has no sword,
+and its button roles are not the sword/item shape). The pad
+translation (shared mask → SNES JOY1 bits 15..4) lives in the glue,
+so the host passes `_overlay.inputMask` straight through, as it
+does for ALTTP.
+
+Build: the vendored tree is added with `EB_BUILD_FRONTEND=OFF`,
+`EB_BUILD_TESTS=OFF`, `EB_PREGENERATED_DIR` set — no Python, no
+ca65/ld65, no SDL2, no new workflow toolchain step. The glue links
+`eb_session eb_core eb_assets` (+ transitive `eb_scene`,
+`eb_audio`, `eb_dsp`, `eb_native_engine`); `eb_native_asset_profiles`
+is not linked (`asset_profiles()` already lives in `eb_core`).
+No upstream files were modified (see
+`engines/earthbound/patches/README.md`).
+
+Completeness is bounded, not certified: a 26,097-frame US audit
+replay and a 12,000-frame new-game replay reaching Ness's bedroom
+match bsnes pixel-for-pixel, but two upstream test results are
+unresolved and no full playthrough exists. Phase 7 ships as a beta.

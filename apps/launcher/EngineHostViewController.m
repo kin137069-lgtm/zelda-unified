@@ -9,6 +9,7 @@
 #import "ZELDAPadOverlay.h"
 #import "ZELDAButtonIcon.h"
 #import "zelda_alttp_host.h"
+#import "earthbound_host.h"
 #import <AVFoundation/AVFoundation.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -67,6 +68,14 @@ static NSString *const kMetalShaderSource =
     // upstream's main loop unpauses it), so SDL never touches audio.
     AVAudioEngine *_audioEngine;
     BOOL _audioEngineRunning;
+    // The sample rate the current audio engine was built for: ALTTP
+    // runs at 44100 Hz, EarthBound's DSP at 32000 Hz. Playing the
+    // other game in the same process rebuilds the engine.
+    double _audioSampleRate;
+}
+
+- (BOOL)isEarthBound {
+    return [self.game.gameId isEqualToString:@"earthbound"];
 }
 
 - (instancetype)initWithGame:(ZELDAGame *)game {
@@ -227,6 +236,22 @@ static NSString *const kMetalShaderSource =
     NSString *dataDir = [self.game dataDirectory];
     NSError *error = nil;
     [fm createDirectoryAtPath:dataDir withIntermediateDirectories:YES attributes:nil error:&error];
+    if ([self isEarthBound]) {
+        // EarthBound needs no bundled seeding and no config: the game
+        // file (earthbound.ebpak) is built on the phone by the import
+        // screen, and the engine reads it from the data directory.
+        [self startAudioSession];
+        char errbuf[256] = {0};
+        if (earthbound_start(dataDir.UTF8String, errbuf, sizeof(errbuf)) != 0) {
+            [self showFatalError:[NSString stringWithFormat:@"Could not start the game: %s", errbuf]];
+            return;
+        }
+        _engineStarted = YES;
+        _engineParked = NO;
+        [self startAudioEngine];
+        [self startDisplayLink];
+        return;
+    }
     [fm createDirectoryAtPath:[dataDir stringByAppendingPathComponent:@"saves"]
         withIntermediateDirectories:YES attributes:nil error:&error];
     // The engine reads zelda3_assets.dat from the data directory. When
@@ -247,11 +272,23 @@ static NSString *const kMetalShaderSource =
         if (bundled != nil)
             [fm copyItemAtPath:bundled toPath:iniPath error:nil];
     }
+    [self startAudioSession];
     char errbuf[256] = {0};
-    // SDL's iOS audio driver cannot open a device until the app has an
-    // active audio session; UIKit never activates one for us, and on a
-    // real device the open fails ("Could not open audio."). Set the
-    // session up first — game playback, activated on the main thread.
+    if (zelda_alttp_start(dataDir.UTF8String, errbuf, sizeof(errbuf)) != 0) {
+        [self showFatalError:[NSString stringWithFormat:@"Could not start the game: %s", errbuf]];
+        return;
+    }
+    _engineStarted = YES;
+    _engineParked = NO;
+    [self startAudioEngine];
+    [self startDisplayLink];
+}
+
+// SDL's iOS audio driver cannot open a device until the app has an
+// active audio session; UIKit never activates one for us, and on a
+// real device the open fails ("Could not open audio."). Set the
+// session up first — game playback, activated on the main thread.
+- (void)startAudioSession {
     AVAudioSession *session = [AVAudioSession sharedInstance];
     NSError *sessionError = nil;
     [session setCategory:AVAudioSessionCategoryPlayback error:&sessionError];
@@ -261,14 +298,6 @@ static NSString *const kMetalShaderSource =
     [session setActive:YES error:&sessionError];
     if (sessionError != nil)
         NSLog(@"ZeldaUnified: could not activate audio session: %@", sessionError);
-    if (zelda_alttp_start(dataDir.UTF8String, errbuf, sizeof(errbuf)) != 0) {
-        [self showFatalError:[NSString stringWithFormat:@"Could not start the game: %s", errbuf]];
-        return;
-    }
-    _engineStarted = YES;
-    _engineParked = NO;
-    [self startAudioEngine];
-    [self startDisplayLink];
 }
 
 // ---------------------------------------------------------------- audio
@@ -281,17 +310,26 @@ static NSString *const kMetalShaderSource =
 // Audio failure never blocks launch: a failed start just means silence.
 
 - (void)startAudioEngine {
-    if (_audioEngineRunning)
+    // The DSP rate is per game: ALTTP's SPC audio runs at 44100 Hz,
+    // EarthBound's at 32000 Hz. Switching games in one process
+    // rebuilds the engine at the other rate; the render block below
+    // is built for the game that owns this engine instance.
+    double rate = [self isEarthBound] ? (double)EARTHBOUND_AUDIO_SAMPLE_RATE : 44100.0;
+    if (_audioEngineRunning && _audioSampleRate == rate)
         return;
+    if (_audioEngine != nil && _audioSampleRate != rate)
+        [self stopAudioEngine];
+    _audioSampleRate = rate;
     if (_audioEngine == nil) {
         AVAudioFormat *format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatInt16
-                                                                 sampleRate:44100.0
+                                                                 sampleRate:rate
                                                                    channels:2
                                                                 interleaved:YES];
         if (format == nil) {
             NSLog(@"ZeldaUnified: could not make the audio format, starting silent");
             return;
         }
+        BOOL isEB = [self isEarthBound];
         AVAudioSourceNode *node = [[AVAudioSourceNode alloc] initWithFormat:format
                                                                  renderBlock:^OSStatus(BOOL *isSilence,
                                                                                        const AudioTimeStamp *timestamp,
@@ -302,8 +340,12 @@ static NSString *const kMetalShaderSource =
                 *isSilence = YES;
                 return noErr;
             }
-            zelda_alttp_render_audio((int16_t *)outputData->mBuffers[0].mData,
-                                     (int)frameCount, 2);
+            if (isEB)
+                earthbound_render_audio((int16_t *)outputData->mBuffers[0].mData,
+                                        (int)frameCount, 2);
+            else
+                zelda_alttp_render_audio((int16_t *)outputData->mBuffers[0].mData,
+                                         (int)frameCount, 2);
             *isSilence = NO;
             return noErr;
         }];
@@ -347,10 +389,18 @@ static NSString *const kMetalShaderSource =
         [_audioEngine stop];
         _audioEngine = nil;
         _audioEngineRunning = NO;
+        _audioSampleRate = 0;
     }
 }
 
 - (void)resumeEngine {
+    if ([self isEarthBound]) {
+        // The session was destroyed on park (EarthBound has a real
+        // teardown, unlike ALTTP); relaunch rebuilds it from the kept
+        // image + SRAM, back at the title screen.
+        [self startEngine];
+        return;
+    }
     // A parked engine is still resident (no upstream teardown); relaunch
     // is a reset to the title screen, SRAM kept.
     zelda_alttp_reset();
@@ -366,8 +416,12 @@ static NSString *const kMetalShaderSource =
     [self stopDisplayLink];
     [self pauseAudioEngine];
     [_overlay clearTouchInput];
-    if (_engineStarted)
-        zelda_alttp_stop();  // saves SRAM, silences audio
+    if (_engineStarted) {
+        if ([self isEarthBound])
+            earthbound_stop();  // saves SRAM, destroys the session
+        else
+            zelda_alttp_stop();  // saves SRAM, silences audio
+    }
     _engineParked = YES;
 }
 
@@ -386,21 +440,39 @@ static NSString *const kMetalShaderSource =
 - (void)tick:(CADisplayLink *)link {
     if (_engineParked || !_engineStarted)
         return;
-    zelda_alttp_step((int)_overlay.inputMask, _framebuffer,
-                     ZELDA_ALTTP_FRAME_WIDTH * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
+    if ([self isEarthBound]) {
+        char errbuf[256] = {0};
+        int stepped = earthbound_step((uint16_t)_overlay.inputMask, _framebuffer,
+                                      EARTHBOUND_FRAME_WIDTH * EARTHBOUND_FRAME_BYTES_PER_PIXEL,
+                                      errbuf, sizeof(errbuf));
+        if (stepped < 0) {
+            // Engine fault (STP / unknown code): the session is gone;
+            // park and show the error. A fault never corrupts a save.
+            [self stopDisplayLink];
+            [self pauseAudioEngine];
+            [_overlay clearTouchInput];
+            _engineParked = YES;
+            [self showFatalError:[NSString stringWithFormat:@"The game stopped: %s", errbuf]];
+            return;
+        }
+    } else {
+        zelda_alttp_step((int)_overlay.inputMask, _framebuffer,
+                         ZELDA_ALTTP_FRAME_WIDTH * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
+        // Live item picture: Y shows the item Link has equipped. The
+        // accessor reads one byte of engine RAM; the picture only swaps
+        // when the item actually changed.
+        int item = zelda_alttp_current_item();
+        if (item != _currentItem) {
+            _currentItem = item;
+            [_overlay setItemIcon:ZELDAButtonIconForALTTPItem(item)];
+        }
+    }
+    // Both engines render 256x224, so one texture serves both.
     [_gameTexture replaceRegion:MTLRegionMake2D(0, 0, ZELDA_ALTTP_FRAME_WIDTH, ZELDA_ALTTP_FRAME_HEIGHT)
                     mipmapLevel:0
                       withBytes:_framebuffer
                     bytesPerRow:ZELDA_ALTTP_FRAME_WIDTH * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL];
     [self renderFrame];
-    // Live item picture: Y shows the item Link has equipped. The
-    // accessor reads one byte of engine RAM; the picture only swaps
-    // when the item actually changed.
-    int item = zelda_alttp_current_item();
-    if (item != _currentItem) {
-        _currentItem = item;
-        [_overlay setItemIcon:ZELDAButtonIconForALTTPItem(item)];
-    }
 }
 
 - (void)renderFrame {
@@ -433,20 +505,30 @@ static NSString *const kMetalShaderSource =
     [self stopDisplayLink];
     [self pauseAudioEngine];
     [_overlay clearTouchInput];
-    zelda_alttp_set_paused(true);
+    if ([self isEarthBound])
+        earthbound_set_paused(true);
+    else
+        zelda_alttp_set_paused(true);
 }
 
 - (void)applicationDidBecomeActive {
     if (!_engineStarted || _engineParked)
         return;
-    zelda_alttp_set_paused(false);
+    if ([self isEarthBound])
+        earthbound_set_paused(false);
+    else
+        zelda_alttp_set_paused(false);
     [self resumeAudioEngine];
     [self startDisplayLink];
 }
 
 - (void)applicationDidEnterBackground {
-    if (_engineStarted)
-        zelda_alttp_save_sram();
+    if (_engineStarted) {
+        if ([self isEarthBound])
+            earthbound_save_sram();
+        else
+            zelda_alttp_save_sram();
+    }
 }
 
 // ---------------------------------------------------------------- menu
