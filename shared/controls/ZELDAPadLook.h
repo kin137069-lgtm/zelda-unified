@@ -38,9 +38,20 @@ NS_ASSUME_NONNULL_BEGIN
 // code-drawn picture — sword, bomb, pause — as in the Wind Waker
 // reference; the icon is a subview, so it moves, resizes and fades
 // with the button, including in the layout editor.
+//
+// Racing games (see ZELDAIsRacingGame in ZELDAPadInput.h) use the
+// pedal/paddle shapes instead of the bubble: set pedalStyle for the
+// gas/brake pedals (A/B — tall vertical rounded rectangles with grip
+// ridges, like real car pedals) or paddleStyle for the L/R shift
+// paddles (wide flat pills with a grip bar). Both are drawn in code,
+// no artwork. The letter stays so the mapping is readable, and the
+// touch area is the whole frame — never smaller than the bubble it
+// replaces.
 @interface ZELDABubbleButton : UIButton
 @property(nonatomic, strong, nullable) CAShapeLayer *dashedOutline;
 @property(nonatomic, strong, nullable) ZELDAButtonIconView *iconView;
+@property(nonatomic) BOOL pedalStyle;
+@property(nonatomic) BOOL paddleStyle;
 - (void)setButtonIcon:(ZELDAButtonIcon)icon;
 @end
 

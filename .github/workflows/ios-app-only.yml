@@ -61,7 +61,7 @@ jobs:
           set -e
           if [ -z "$GAME_DATA_TOKEN" ]; then
             echo "ERROR: GAME_DATA_TOKEN is not set on this repo." >&2
-            echo "The Minish Cap, Link's Awakening, Zelda 1 and GT Advance 2 builds need the private data repo (kin137069-lgtm/zelda-unified-data)." >&2
+            echo "The Minish Cap, Link's Awakening, Zelda 1, GT Advance 2 and GT Advance 3 builds need the private data repo (kin137069-lgtm/zelda-unified-data)." >&2
             echo "Add it as a repository secret (a fine-grained PAT with read access to that repo), the same way it was done for lm-ios." >&2
             exit 1
           fi
@@ -72,7 +72,7 @@ jobs:
           repository: kin137069-lgtm/zelda-unified-data
           token: ${{ secrets.GAME_DATA_TOKEN }}
           path: tmc-data-src
-      - name: Place the TMC + GT2 private data for configure
+      - name: Place the TMC + GT2 + GT3 private data for configure
         run: |
           set -e
           # The data repo holds ROM-derived build inputs only (no ROM,
@@ -122,6 +122,20 @@ jobs:
           test -e build/ios/gt2-data/framework/include/runtime_arm.h
           (cd build/ios/gt2-data && shasum -a 256 -c SHA256SUMS.txt)
           echo "OK: GT2 private data placed ($(du -sh build/ios/gt2-data | cut -f1))"
+          # GT Advance 3: the pre-generated recompiled code, generated
+          # with --output-prefix gt3_ (prefixed shards, dispatch table
+          # and header; the symbol map is published for offline use
+          # but is NOT built into the app — see gt3/CMakeLists.txt).
+          # Same rules as GT2: build dir only, never in the IPA.
+          rm -rf build/ios/gt3-data
+          mkdir -p build/ios/gt3-data
+          cp -R tmc-data-src/gt3/* build/ios/gt3-data/
+          test -e build/ios/gt3-data/generated/gt3_recompiled.h
+          test -e build/ios/gt3-data/generated/gt3_dispatch_table.cpp
+          test -e build/ios/gt3-data/CMakeLists.txt
+          test -e build/ios/gt3-data/framework/include/runtime_arm.h
+          (cd build/ios/gt3-data && shasum -a 256 -c SHA256SUMS.txt)
+          echo "OK: GT3 private data placed ($(du -sh build/ios/gt3-data | cut -f1))"
           rm -rf tmc-data-src
       - name: Fetch the private LA data repo
         uses: actions/checkout@v7
@@ -311,6 +325,18 @@ jobs:
             exit 1
           }
           echo "OK: GT Advance 2 host entry points present"
+          # The GT Advance 3 host must be linked in too (exported
+          # gt3_* entry points from the gt3_host library, plus the
+          # prefixed program descriptor the host selects).
+          nm -arch arm64 -gU "$BIN" | grep -E "_gt3_(start|step|stop|validate_rom|render_audio)" || {
+            echo "ERROR: GT Advance 3 host entry points missing from the binary" >&2
+            exit 1
+          }
+          nm -arch arm64 -gU "$BIN" | grep -E "_gt3_kNativeProgram" || {
+            echo "ERROR: GT Advance 3 native program descriptor missing from the binary" >&2
+            exit 1
+          }
+          echo "OK: GT Advance 3 host entry points present"
           # No personal identifiers in the binary.
           if strings "$BIN" | grep -qiE "hamza|benelfahim|kin137069|apple.com.*team|TeamIdentifier"; then
             echo "ERROR: personal identifiers in the binary" >&2

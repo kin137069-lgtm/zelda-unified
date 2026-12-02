@@ -7,6 +7,7 @@
 #import "earthbound_host.h"
 #import "zelda1_host.h"
 #import "gt_host.h"
+#import "gt3_host.h"
 
 @implementation ZELDAGame
 
@@ -95,6 +96,10 @@
     // SHA-1 7a7c2a76…) before it ever starts.
     if ([self.gameId isEqualToString:@"gt2"])
         return gt_validate_rom(path.UTF8String, NULL, 0) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
+    // GT Advance 3: the ROM must be the USA dump (8,388,608 bytes,
+    // SHA-1 f1b9dd89…) before it ever starts.
+    if ([self.gameId isEqualToString:@"gt3"])
+        return gt3_validate_rom(path.UTF8String, NULL, 0) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
     return ZELDAGameStatusNeedsFile;
 }
 
@@ -169,6 +174,14 @@
                                   systemColor:[UIColor colorWithRed:0.90 green:0.55 blue:0.15 alpha:1.0]
                                  dataFileName:@"gtadvance2.gba"
                           dataFileDescription:@"GT Advance 2 (USA) (.gba) — SHA-1 7a7c2a76…"
+                              engineAvailable:YES
+                                    buttonSet:ZELDAPadButtonSetGBA],
+            [[ZELDAGame alloc] initWithGameId:@"gt3"
+                                        title:@"GT Advance 3: Pro Concept Racing"
+                                       system:@"GBA"
+                                  systemColor:[UIColor colorWithRed:0.88 green:0.42 blue:0.10 alpha:1.0]
+                                 dataFileName:@"gtadvance3.gba"
+                          dataFileDescription:@"GT Advance 3 (USA) (.gba) — SHA-1 f1b9dd89…"
                               engineAvailable:YES
                                     buttonSet:ZELDAPadButtonSetGBA],
         ];

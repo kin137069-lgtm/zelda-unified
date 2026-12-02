@@ -44,6 +44,10 @@
 @implementation ZELDABubbleButton {
     UIView *_shineView;
     UIView *_pressedView;
+    // Racing pedal/paddle grip ridges (code-drawn, white alpha bars).
+    // Pedals get three horizontal ridges across the lower half, below
+    // the letter; paddles get one grip bar across the lower third.
+    NSMutableArray<UIView *> *_ridgeViews;
 }
 
 - (void)ensureBubbleViews {
@@ -60,15 +64,66 @@
     [self addSubview:_pressedView];
 }
 
+- (void)ensureRidgeViews {
+    // One ridge view per bar, created once and re-laid-out below.
+    NSUInteger wanted = _pedalStyle ? 3 : (_paddleStyle ? 1 : 0);
+    if (_ridgeViews == nil)
+        _ridgeViews = [NSMutableArray array];
+    while (_ridgeViews.count < wanted) {
+        UIView *ridge = [[UIView alloc] initWithFrame:CGRectZero];
+        ridge.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.30];
+        ridge.layer.cornerRadius = 2.0;
+        ridge.userInteractionEnabled = NO;
+        [self addSubview:ridge];
+        [_ridgeViews addObject:ridge];
+    }
+    for (NSUInteger i = wanted; i < _ridgeViews.count; i++)
+        _ridgeViews[i].hidden = YES;
+    for (NSUInteger i = 0; i < wanted; i++)
+        _ridgeViews[i].hidden = NO;
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     [self ensureBubbleViews];
-    CGFloat side = MIN(self.bounds.size.width, self.bounds.size.height);
-    CGFloat d = side * 0.35;
-    _shineView.frame = CGRectMake(side * 0.08, side * 0.08, d, d);
-    _shineView.layer.cornerRadius = d * 0.5;
-    _pressedView.frame = self.bounds;
-    _pressedView.layer.cornerRadius = side * 0.5;
+    CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
+    CGFloat side = MIN(w, h);
+    if (_pedalStyle || _paddleStyle) {
+        // Pedals/paddles are stadiums (the overlay's cornerRadius is
+        // already MIN(w,h)/2): the round bubble shine would read as a
+        // disc on a tall pedal, so it becomes a thin vertical sheen
+        // down the left edge instead, and the pressed wash matches the
+        // stadium shape.
+        [self ensureRidgeViews];
+        _shineView.frame = CGRectMake(w * 0.06, h * 0.08, 5.0, h * 0.84);
+        _shineView.layer.cornerRadius = 2.5;
+        _pressedView.frame = self.bounds;
+        _pressedView.layer.cornerRadius = side * 0.5;
+        if (_pedalStyle) {
+            // Three grip ridges across the lower half, clear of the
+            // centred letter.
+            const CGFloat ys[3] = {0.62, 0.74, 0.86};
+            for (int i = 0; i < 3; i++) {
+                UIView *ridge = _ridgeViews[i];
+                CGFloat rw = w * 0.68, rh = 4.0;
+                ridge.frame = CGRectMake((w - rw) * 0.5, h * ys[i] - rh * 0.5, rw, rh);
+            }
+        } else {
+            UIView *ridge = _ridgeViews[0];
+            CGFloat rw = w * 0.60, rh = 4.0;
+            ridge.frame = CGRectMake((w - rw) * 0.5, h * 0.70 - rh * 0.5, rw, rh);
+        }
+        // The letter sits in the upper half of a pedal, above the
+        // ridges; on a paddle it stays centred (the bar is low).
+        if (_pedalStyle)
+            self.titleLabel.frame = CGRectMake(0, h * 0.06, w, h * 0.40);
+    } else {
+        CGFloat d = side * 0.35;
+        _shineView.frame = CGRectMake(side * 0.08, side * 0.08, d, d);
+        _shineView.layer.cornerRadius = d * 0.5;
+        _pressedView.frame = self.bounds;
+        _pressedView.layer.cornerRadius = side * 0.5;
+    }
     if (_dashedOutline != nil) {
         _dashedOutline.frame = self.bounds;
         _dashedOutline.path = [UIBezierPath bezierPathWithOvalInRect:CGRectInset(self.bounds, 3.0, 3.0)].CGPath;
