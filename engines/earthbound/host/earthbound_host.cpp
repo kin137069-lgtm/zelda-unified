@@ -73,7 +73,7 @@
 #include "eb/asset_store.hpp"
 #include "eb/frame_pacer.hpp"
 #include "eb/game_session.hpp"
-#include "generated/generated_assets.hpp"
+#include "generated_assets.hpp"
 
 namespace {
 
