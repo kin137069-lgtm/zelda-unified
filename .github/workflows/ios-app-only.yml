@@ -37,6 +37,11 @@ jobs:
           set -e
           command -v cmake >/dev/null || brew install cmake
           cmake --version
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-apple-ios
       - name: Configure (iOS, Xcode generator)
         run: |
           set -e
@@ -76,24 +81,24 @@ jobs:
           APP_PATH=$(find build/ios/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -n 1)
           echo "App: $APP_PATH"
           ls -lh "$APP_PATH"
-          rm -rf Payload ZeldaUnified-v0.1.1-app-only.ipa
+          rm -rf Payload ZeldaUnified-phase2-app-only.ipa
           mkdir Payload
           cp -R "$APP_PATH" Payload/
-          ditto -c -k --sequesterRsrc --keepParent Payload ZeldaUnified-v0.1.1-app-only.ipa
-          ls -lh ZeldaUnified-v0.1.1-app-only.ipa
+          ditto -c -k --sequesterRsrc --keepParent Payload ZeldaUnified-phase2-app-only.ipa
+          ls -lh ZeldaUnified-phase2-app-only.ipa
       - name: Check the IPA
         run: |
           set -e
-          ls -lh ZeldaUnified-v0.1.1-app-only.ipa
-          unzip -l ZeldaUnified-v0.1.1-app-only.ipa | head -30
+          ls -lh ZeldaUnified-phase2-app-only.ipa
+          unzip -l ZeldaUnified-phase2-app-only.ipa | head -30
           # No game data anywhere in the IPA.
-          if unzip -l ZeldaUnified-v0.1.1-app-only.ipa | grep -qiE "zelda3_assets|zelda3\.sfc|\.sfc|\.nes|\.gbc|\.gba|\.sav|sram\.dat"; then
+          if unzip -l ZeldaUnified-phase2-app-only.ipa | grep -qiE "zelda3_assets|zelda3\.sfc|\.sfc|\.nes|\.gbc|\.gba|\.sav|sram\.dat"; then
             echo "ERROR: app-only IPA contains game data" >&2
             exit 1
           fi
           echo "OK: no game data in the IPA"
           # Extract once for the checks below.
-          rm -rf /tmp/zu-check && mkdir -p /tmp/zu-check && unzip -q ZeldaUnified-v0.1.1-app-only.ipa -d /tmp/zu-check
+          rm -rf /tmp/zu-check && mkdir -p /tmp/zu-check && unzip -q ZeldaUnified-phase2-app-only.ipa -d /tmp/zu-check
           APP=$(find /tmp/zu-check/Payload -maxdepth 1 -name "*.app" -type d | head -n 1)
           # The app icon must be compiled in (Assets.car + CFBundleIcons).
           if [ ! -e "$APP/Assets.car" ]; then
@@ -120,6 +125,13 @@ jobs:
             exit 1
           }
           echo "OK: ALTTP engine entry points present"
+          # The Zelda II engine must be linked in too (exported host
+          # entry points from the z2-ios Rust staticlib).
+          nm -arch arm64 -gU "$BIN" | grep -E "zelda2_(start|step|stop|reset)" || {
+            echo "ERROR: Zelda II engine entry points missing from the binary" >&2
+            exit 1
+          }
+          echo "OK: Zelda II engine entry points present"
           # No personal identifiers in the binary.
           if strings "$BIN" | grep -qiE "hamza|benelfahim|kin137069|apple.com.*team|TeamIdentifier"; then
             echo "ERROR: personal identifiers in the binary" >&2
@@ -129,5 +141,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: zelda-unified-app-only
-          path: ZeldaUnified-v0.1.1-app-only.ipa
+          path: ZeldaUnified-phase2-app-only.ipa
           retention-days: 5

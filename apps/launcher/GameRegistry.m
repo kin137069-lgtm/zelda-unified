@@ -2,6 +2,7 @@
 
 #import "GameRegistry.h"
 #import "zelda_alttp_host.h"
+#import "zelda2_host.h"
 
 @implementation ZELDAGame
 
@@ -61,6 +62,10 @@
     // assets + offset walk) before it ever starts.
     if ([self.gameId isEqualToString:@"alttp"])
         return zelda_alttp_validate_assets(path.UTF8String) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
+    // The Zelda II engine hash-gates the ROM itself (body CRC32
+    // BA322865, SHA1 11333adb…d26) before it ever starts.
+    if ([self.gameId isEqualToString:@"zelda2"])
+        return zelda2_validate_rom(path.UTF8String) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
     return ZELDAGameStatusNeedsFile;
 }
 
@@ -94,8 +99,8 @@
                                        system:@"NES"
                                   systemColor:[UIColor colorWithRed:0.85 green:0.25 blue:0.25 alpha:1.0]
                                  dataFileName:@"zelda2.nes"
-                          dataFileDescription:@"Zelda II (USA) (.nes)"
-                              engineAvailable:NO
+                          dataFileDescription:@"Zelda II (USA) (.nes) — hash-checked: body CRC BA322865"
+                              engineAvailable:YES
                                     buttonSet:ZELDAPadButtonSetNES],
             [[ZELDAGame alloc] initWithGameId:@"alttp"
                                         title:@"A Link to the Past"

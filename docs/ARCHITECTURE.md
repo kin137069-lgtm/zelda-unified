@@ -7,7 +7,9 @@ phase 1 actually builds.
 ## Shape
 
 One Xcode app target, one engine static library per game, one UIKit
-launcher. Phase 1: launcher + A Link to the Past only.
+launcher. Phase 1: launcher + A Link to the Past only. Phase 2 adds
+Zelda II (z2rs) as the second engine, same launcher, same Metal view,
+same AVAudioEngine audio path.
 
 ```
 zelda-unified/
@@ -22,6 +24,7 @@ zelda-unified/
 │   ├── GameRegistry.*              the five games' metadata + save paths
 │   ├── Info.plist, LaunchScreen.storyboard, Assets.xcassets
 ├── engines/alttp/                  pinned snesrev/zelda3 @ 45a149d8 + host glue
+├── engines/zelda2/                 pinned troyedwardsjr/z2rs v0.6.0 @ 4c5e344 + z2-ios glue
 ├── shared/controls/                ZELDAPadOverlay (D-pad + bubble buttons)
 └── .github/workflows/ios-app-only.yml
 ```
@@ -110,3 +113,57 @@ cycles because nothing is re-allocated.
 `[Features]` off, `EnableMSU = false`. The widescreen/enhanced paths
 carry the known RAM-mismatch bug reports (upstream #246, #255, #245,
 #242); the stock path is the fully-playable one.
+
+## Phase 2 — Zelda II (z2rs v0.6.0 @ 4c5e344)
+
+Full findings + exact plan (as implemented):
+`~/workspace/zelda-unified/phase2-notes.md` (kept out of this repo).
+
+The engine is a 6502 interpreter with Rust routines swapped in via
+traps — not a standalone reimplementation — and the user accepted
+that as native for the app (2026-12-02). It fits the host-driven
+model exactly, with no fallback needed: `Game::step(input)` is
+already a single-frame step at 60.0988 Hz, `frame_indexed()` is
+already a 256×240 CPU framebuffer, and audio is already a PCM FIFO
+(mono i16 at 44,100 Hz, ~735 samples/frame). There is no SDL and no
+winit in the iOS path at all.
+
+**Dependency decision:** the iOS crate (`z2-ios`, staticlib) depends
+directly on the four core crates (`z2-core`, `z2-apu`, `z2-assets`,
+`z2-ppu`) — the `z2-web` dependency set — NOT on `z2-native`, which
+would drag in winit/pixels/cpal/egui plus `gilrs` (no iOS backend)
+for a windowed loop the host never calls. The core crates contain
+zero platform-specific code; the only build script is
+`z2-core/build.rs` (dependency-free, reads `ram-map.toml` from the
+workspace root), which is why the vendor is a full copy with zero
+patches — the only upstream change is one line in the vendored
+workspace members list (see `engines/zelda2/patches/README.md`).
+
+**Host wiring:** `EngineHostViewController` branches on the game —
+same Metal view, same AVAudioEngine node, same CADisplayLink. Frame
+geometry is per-game (ALTTP 256×224, Zelda II 256×240); the
+framebuffer, texture, and aspect-fit all use the per-game dims. The
+shared input mask translates to the NES pad byte (LSB-first A=0 …
+Right=7). Zelda II uses the NES button set (A/B + Start/Select, B =
+sword icon, Start = II pause glyph) and its own import flow: the ROM
+itself is imported (`.nes`, hash-gated by the engine's own
+`verify_body` — body CRC32 `BA322865`, SHA1 `11333adb…d26`) into
+`Documents/zelda2/zelda2.nes`; saves are `Documents/zelda2/sram.sav`
+(8 KiB raw WRAM, autosaved every 600 frames + quit + background,
+only when `exec_errors == 0`). No `assets.bin` (no game code reads
+it). The merged-IPA pattern does not apply to Zelda II: the ROM is
+his file, imported on the phone, never in git/CI.
+
+**Frame pacing is mandatory, not optional:** 60.0988 Hz game vs
+60 Hz display — the glue ports upstream's `AudioPacer` + `pace_steps`
+(0..=5 steps per tick from wall-clock accumulation, FIFO-depth nudge
+rate-limited to once per second) or the FIFO drifts ~72 samples/sec.
+
+**Build:** CMake Cargo step (`cargo build --release --target
+aarch64-apple-ios -p z2-ios`, target dir under the CMake binary dir)
++ workflow Rust step (pinned toolchain 1.100.1 + target add). The
+Rust staticlib needs `-framework Security` (std's getrandom). Host
+test (Linux): 9 unit tests in the crate (pacer + ROM-gate negatives
++ synthetic `Game::new()` step/audio/blit smoke test, no ROM) plus a
+C harness against the built staticlib — the real playthrough test
+needs his USA ROM on device.
