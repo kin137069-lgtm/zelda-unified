@@ -292,6 +292,12 @@ target_link_libraries(ZeldaUnified PRIVATE
   # (the data's sections are found by name, not by symbol).
   "-Wl,-force_load,$<TARGET_FILE:tmc_game>"
   "-Wl,-force_load,$<TARGET_FILE:tmc_data>"
+  # zlib: tmc_port's state.c compresses save states with
+  # compress2/compressBound/uncompress (#include <zlib.h>). Without
+  # this the link failed with undefined _compress2/_compressBound/
+  # _uncompress (run 46802774504). Upstream's own Xcode project links
+  # libz.tbd the same way; tmc_port has no link libraries of its own.
+  "-lz"
   SDL2
   "-framework UIKit"
   "-framework Foundation"
