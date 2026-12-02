@@ -4,6 +4,7 @@
 #import "GameRegistry.h"
 #import "GameImportViewController.h"
 #import "EngineHostViewController.h"
+#import "ZELDABundledData.h"
 
 static NSString *const kCellReuseId = @"ZELDAGameCell";
 
@@ -114,6 +115,7 @@ static NSString *const kCellReuseId = @"ZELDAGameCell";
 
 @interface LibraryViewController () <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>
 @property(nonatomic, strong) UICollectionView *collectionView;
+@property(nonatomic) BOOL didPlayStartupAnimation;
 @end
 
 @implementation LibraryViewController
@@ -121,6 +123,13 @@ static NSString *const kCellReuseId = @"ZELDAGameCell";
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Zelda";
+    // The title is a label (not the bar's plain title string) so the
+    // startup animation can fade + scale it in.
+    UILabel *titleLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+    titleLabel.text = @"Zelda";
+    titleLabel.font = [UIFont systemFontOfSize:20.0 weight:UIFontWeightBold];
+    [titleLabel sizeToFit];
+    self.navigationItem.titleView = titleLabel;
     self.view.backgroundColor = [UIColor systemBackgroundColor];
 
     UICollectionViewFlowLayout *layout = [[UICollectionViewFlowLayout alloc] init];
@@ -135,6 +144,15 @@ static NSString *const kCellReuseId = @"ZELDAGameCell";
     _collectionView.delegate = self;
     [_collectionView registerClass:[ZELDAGameCell class] forCellWithReuseIdentifier:kCellReuseId];
     [self.view addSubview:_collectionView];
+
+    // Bundled games (v0.1.7): derive what the engines need from the
+    // ROMs shipped in the app bundle (Minish Cap extraction,
+    // EarthBound pack + save) in the background; cards flip to Ready
+    // as their files land. Once per process — the helper guards that.
+    __weak typeof(self) weakSelf = self;
+    [ZELDABundledData prepareBundledDataInBackgroundWithCompletion:^{
+        [weakSelf.collectionView reloadData];
+    }];
 }
 
 // Landscape only — the picker is a landscape grid.
@@ -145,6 +163,54 @@ static NSString *const kCellReuseId = @"ZELDAGameCell";
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [_collectionView reloadData];
+    if (!self.didPlayStartupAnimation) {
+        // First appearance only: the tiles start faded + shrunk, and
+        // viewDidAppear animates them in staggered (below).
+        [_collectionView layoutIfNeeded];
+        for (UICollectionViewCell *cell in _collectionView.visibleCells) {
+            cell.alpha = 0.0;
+            cell.transform = CGAffineTransformMakeScale(0.85, 0.85);
+        }
+    }
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if (self.didPlayStartupAnimation)
+        return;
+    self.didPlayStartupAnimation = YES;
+    if (UIAccessibilityIsReduceMotionEnabled()) {
+        for (UICollectionViewCell *cell in _collectionView.visibleCells) {
+            cell.alpha = 1.0;
+            cell.transform = CGAffineTransformIdentity;
+        }
+        return;
+    }
+    // Startup animation (v0.1.7 — the picker looked rigid/static):
+    // the title fades + scales in, then the game tiles animate in
+    // staggered. Quick and subtle — ~0.7 s total, no splash, no
+    // delay to playing: the picker is interactive throughout, this
+    // only animates.
+    UIView *titleView = self.navigationItem.titleView;
+    titleView.alpha = 0.0;
+    titleView.transform = CGAffineTransformMakeScale(0.9, 0.9);
+    [UIView animateWithDuration:0.35 delay:0.0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        titleView.alpha = 1.0;
+        titleView.transform = CGAffineTransformIdentity;
+    } completion:nil];
+    NSArray<NSIndexPath *> *visible = [[_collectionView indexPathsForVisibleItems]
+        sortedArrayUsingSelector:@selector(compare:)];
+    NSTimeInterval delay = 0.12;
+    for (NSIndexPath *indexPath in visible) {
+        UICollectionViewCell *cell = [_collectionView cellForItemAtIndexPath:indexPath];
+        if (cell == nil)
+            continue;
+        [UIView animateWithDuration:0.4 delay:delay options:UIViewAnimationOptionCurveEaseOut animations:^{
+            cell.alpha = 1.0;
+            cell.transform = CGAffineTransformIdentity;
+        } completion:nil];
+        delay += 0.06;
+    }
 }
 
 - (NSInteger)collectionView:(UICollectionView *)collectionView numberOfItemsInSection:(NSInteger)section {

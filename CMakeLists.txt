@@ -579,6 +579,7 @@ add_executable(ZeldaUnified MACOSX_BUNDLE
   apps/launcher/GameImportViewController.m
   apps/launcher/EngineHostViewController.m
   apps/launcher/GameRegistry.m
+  apps/launcher/ZELDABundledData.m
   engines/tmc/host/tmc_host.m
   shared/controls/ZELDAPadLook.m
   shared/controls/ZELDAButtonIcon.m

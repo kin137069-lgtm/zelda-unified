@@ -8,6 +8,7 @@
 #import "EngineHostViewController.h"
 #import "ZELDAPadOverlay.h"
 #import "ZELDAButtonIcon.h"
+#import "ZELDABundledData.h"
 #import "tmc_host.h"
 #import "zelda_alttp_host.h"
 #import "zelda2_host.h"
@@ -351,6 +352,12 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
         // EarthBound needs no bundled seeding and no config: the game
         // file (earthbound.ebpak) is built on the phone by the import
         // screen, and the engine reads it from the data directory.
+        // With a bundled ROM the pack is built at first launch (the
+        // background prep) — this call is the safety net for a Play
+        // tapped before the prep finished: it builds the pack from
+        // the bundled ROM and seeds the bundled save when no save
+        // exists yet, both before earthbound_start reads them.
+        [ZELDABundledData ensureEarthBoundPackAndSave];
         [self activateAudioSession];
         char errbuf[256] = {0};
         if (earthbound_start(dataDir.UTF8String, errbuf, sizeof(errbuf)) != 0) {
@@ -380,8 +387,13 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
         return;
     }
     if (_isZelda1) {
-        // Zelda 1 takes explicit paths: the imported ROM and its save.
-        NSString *romPath = [dataDir stringByAppendingPathComponent:self.game.dataFileName];
+        // Zelda 1 takes explicit paths: the ROM (imported, else the
+        // bundled copy in the merged IPA) and its save.
+        NSString *romPath = [self.game dataFilePath];
+        if (romPath == nil) {
+            [self showFatalError:@"No game file imported yet."];
+            return;
+        }
         NSString *savePath = [dataDir stringByAppendingPathComponent:@"zelda1.sav"];
         [self activateAudioSession];
         if (!zelda1_start(romPath.UTF8String, savePath.UTF8String)) {
@@ -419,6 +431,20 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
                 [fm copyItemAtPath:bundled toPath:iniPath error:nil];
         }
     }
+    // Zelda II keeps its ROM and its sram.sav directly in its data
+    // directory and needs none of the ALTTP seeding above — except
+    // one: zelda2_start reads the ROM from the data directory, so a
+    // bundled ROM (merged IPA) is seeded in here, validated, exactly
+    // like the ALTTP .dat above. An imported file always wins: this
+    // only runs when the data directory has no file yet.
+    if (_isZelda2) {
+        NSString *importedPath = [dataDir stringByAppendingPathComponent:self.game.dataFileName];
+        if (![fm fileExistsAtPath:importedPath]) {
+            NSString *bundled = [self.game bundledDataFilePath];
+            if (bundled != nil && zelda2_validate_rom(bundled.UTF8String))
+                [fm copyItemAtPath:bundled toPath:importedPath error:nil];
+        }
+    }
     char errbuf[256] = {0};
     [self activateAudioSession];
     int startRc = _isZelda2 ? zelda2_start(dataDir.UTF8String, errbuf, sizeof(errbuf))
@@ -452,6 +478,12 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
     // written through by the port on every block write).
     NSArray<NSString *> *docPaths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
     NSString *savePath = [docPaths[0] stringByAppendingPathComponent:@"tmc.sav"];
+    // With a bundled ROM the cache is extracted at first launch (the
+    // background prep) — this call is the safety net for a Play
+    // tapped before the prep finished: it waits for a mid-flight
+    // extraction, or extracts now, so tmc_start never races the prep
+    // (both write the same pid-named temp file).
+    [ZELDABundledData ensureTMCCache];
     char errbuf[1024] = {0};
     [self activateAudioSession];
     if (tmc_start(romPath.UTF8String, savePath.UTF8String, cachePath.UTF8String,

@@ -474,3 +474,76 @@ demonstrated — in every spike path the car never finished leg 1, so
 the game never wrote its EEPROM and no `.sav` ever appeared. A save
 round-trip test needs a longer drive and is still open. Phase 8
 ships as a beta.
+
+## v0.1.7 — bundled ROMs, EarthBound save, racing controls, startup animation
+
+The merged IPA now ships the five import-needed ROMs inside the app
+bundle (injected at packaging, never in git or CI — same pattern as
+`zelda3_assets.dat` + the picker icons), so every card reads Ready
+with no import step. The import screens stay as the fallback: an
+imported file always wins, and the CI-built app-only IPA still
+contains no game data at all.
+
+- **Bundle-first lookup (GameRegistry).** `dataFilePath` already
+  returned the imported file, else the bundled copy; the five ROMs
+  are injected under the registry's `dataFileName` (`zelda.nes`,
+  `zelda2.nes`, `minishcap.gba`, `gtadvance2.gba`), so Zelda 1,
+  Zelda II and GT2 read Ready off the bundled copy through the same
+  hash gates the import path uses (PRG CRC `3fe272fb`, body CRC
+  `BA322865`, SHA-1 `7a7c2a76…`). EarthBound differs: its data file
+  is the `.ebpak` built from the ROM, so `bundledRomPath` returns the
+  bundled `earthbound.sfc` and the status is Ready when the pack
+  validates OR the bundled ROM validates.
+- **First-launch derivation (ZELDABundledData, new).** One serial
+  queue, run once per process from the picker: Minish Cap's staged
+  extraction (`tmc_extract` → `gamedata.bin`, background), and
+  EarthBound's pack build (`earthbound_import_rom`) + save seed. The
+  serial queue matters: `RomDataExtract` writes a pid-named temp
+  file, so two concurrent extractions would clobber each other — the
+  host's synchronous `ensureTMCCache` /
+  `ensureEarthBoundPackAndSave` calls before starting a game share
+  the queue, so a Play tapped mid-prep waits instead of racing.
+- **Status changes.** Minish Cap no longer requires the cache for
+  Ready — `tmc_start` re-extracts a missing/stale cache
+  synchronously, and the prep extracts it in the background so the
+  first Play is normally instant.
+- **Start-path fixes (EngineHostViewController).** Zelda 1 now starts
+  from `dataFilePath` (it previously read only
+  `Documents/zelda1/zelda.nes`, so a bundled ROM showed Ready but
+  failed to start). Zelda II seeds the validated bundled ROM into
+  `Documents/zelda2/` before `zelda2_start` (ALTTP `.dat` pattern —
+  the engine reads the ROM from its data directory). GT2 already
+  used `dataFilePath`.
+- **EarthBound save.** The bundled `earthbound.srm` (his Game Box M4
+  save, 8,192 B) is copied to `Documents/earthbound/earthbound.srm`
+  ONLY when no save exists yet — an existing save is the player's
+  progress and is never overwritten, including across an
+  install-over (Documents survives). A wrong-sized bundled file is
+  never copied in. All save paths are otherwise untouched.
+- **Startup animation (LibraryViewController).** First appearance
+  only: the "Zelda" title (a titleView label) fades + scales in
+  (0.35 s), then the game tiles animate in staggered (0.4 s each,
+  0.06 s apart, ~0.7 s total). No splash, no delay to playing — the
+  picker is interactive throughout. Skipped when Reduce Motion is on.
+- **Racing controls (ZELDAPadOverlay + ZELDAPadLook).** Racing games
+  (`ZELDAIsRacingGame` in ZELDAPadInput.h — `gt2` now, `gt3` +
+  `cmr2` inherit by naming their id there) replace the floating
+  compass stick and the bubbles: a FIXED 4-arrow D-pad at the
+  bottom-left on a dark base (left/right steer; up/down also drive
+  the pedals — up = Up + A accelerate, down = Down + B brake, OR'd
+  into the same mask as the pedals, so up+B and down+A both read as
+  A+B, which is nitro in GT2; the pad is 4-way only, no diagonals,
+  centre/corners neutral, sliding across cells steers live) and
+  pedal/paddle buttons (tall green gas + red brake pedals on the
+  right, L/R shift paddles at the top, Start/Select stay text
+  pills). Letters stay on every racing button; the fast-forward
+  button is TMC-only (it was dead in GT2). The arrow pad and the
+  pedals work with the layout editor like the other controls
+  (drag/pinch/remove/restore, per-game saved layout), the Fixed
+  D-pad switch is forced on + disabled for racing, and hit targets
+  never shrink (pedals are taller than the bubbles they replace).
+  The Zelda/EarthBound games keep the compass stick and the bubbles.
+  Known caveat: in menus, the up arrow also acts as confirm (A) and
+  the down arrow as cancel/back (B), because the arrows carry the
+  pedal bits — menu navigation with the arrows alone selects as it
+  moves.
