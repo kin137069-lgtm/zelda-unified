@@ -167,3 +167,42 @@ test (Linux): 9 unit tests in the crate (pacer + ROM-gate negatives
 + synthetic `Game::new()` step/audio/blit smoke test, no ROM) plus a
 C harness against the built staticlib — the real playthrough test
 needs his USA ROM on device.
+
+## Phase 5 — The Minish Cap (thread-owned engine)
+
+Minish Cap is the first engine the launcher does **not** step. The
+awkitsune port runs `AgbMain()` on its own game thread
+(`port/src/apple/game.c`); the launcher feeds keys, copies the
+newest published frame, and drives `DisplaySyncTick` from its display
+link (display-sync pacing at the display's rate; the accurate 59.73
+Hz timer is the engine's own fallback). One shared Metal view still
+presents the frame — 240×160 BGRA8 into a BGRA8Unorm texture, same
+path as ALTTP, sized per game. Audio is the port's own RemoteIO unit
+(`port/src/apple/audio.c`), started after the launcher activates the
+shared AVAudioSession — not the launcher's AVAudioEngine node.
+
+Lifecycle differs from ALTTP: park on quit-to-picker (pause at a loop
+boundary + audio stopped) and **resume in place** — no reset, the
+game keeps its exact spot. Reset to the title screen is a separate
+menu action through the game's own soft reset
+(`FrontendRequestReset`). `FrontendStopGame` is never called: it
+parks the game thread forever with no restart in-process.
+
+The build carries no game data (`--no-bake`): extraction headers,
+the pre-generated data dir + stamp, and the pre-generated
+`state_map.c` are fetched from the private data repo
+`kin137069-lgtm/zelda-unified-data` before CMake configure (secret
+`GAME_DATA_TOKEN`); no datagen or statemap runs in CI. The generated
+files carry the absolute generation path — the workflow rewrites it
+to the fetched location before configure. At runtime the imported
+USA ROM (SHA-1 `b4bd50e4…`, checked at import and again at
+extraction) is extracted on-device into `Documents/tmc/gamedata.bin`;
+the ROM is kept so the cache can be re-extracted. The save is the
+8 KB EEPROM image at `Documents/tmc.sav`, written through on every
+block write.
+
+Controls: the GBA set (D-pad + A/B + L/R + Start/Select). B carries
+the sword picture, Start the II pause glyph (the v0.1.2 icon table
+already listed Minish Cap). The overlay gains a ⏩ fast-forward
+button for the GBA set (held, up to 4×, movable in the editor like
+any control). No widescreen (240×160), no GPU PPU, no save-states UI.

@@ -42,6 +42,11 @@ NS_ASSUME_NONNULL_BEGIN
 // Current input bitmask, read by the host once per frame.
 @property(nonatomic, readonly) uint32_t inputMask;
 
+// Whether the ⏩ fast-forward button is held (GBA set only —
+// Minish Cap). The host reads it once per frame alongside
+// inputMask; it is not part of the mask itself.
+@property(nonatomic, readonly) BOOL fastForwardHeld;
+
 // The ⋯ menu button (top-right, fades after 5 s idle). The host wires
 // its action (an action sheet: Edit Controls / Quit to Library).
 @property(nonatomic, strong, readonly) UIButton *menuButton;

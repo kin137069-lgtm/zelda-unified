@@ -1,6 +1,7 @@
 // Zelda Unified — game registry (see GameRegistry.h).
 
 #import "GameRegistry.h"
+#import "tmc_host.h"
 #import "zelda_alttp_host.h"
 #import "zelda2_host.h"
 
@@ -66,7 +67,15 @@
     // BA322865, SHA1 11333adb…d26) before it ever starts.
     if ([self.gameId isEqualToString:@"zelda2"])
         return zelda2_validate_rom(path.UTF8String) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
-    return ZELDAGameStatusNeedsFile;
+    // Minish Cap: the ROM must SHA-1 to the USA dump, and the
+    // extracted cache (written by the import screen) must be there —
+    // the engine loads the cache, not the ROM, at start.
+    if ([self.gameId isEqualToString:@"tmc"]) {
+        NSString *cache = [[self dataDirectory] stringByAppendingPathComponent:@"gamedata.bin"];
+        BOOL cacheReady = [[NSFileManager defaultManager] fileExistsAtPath:cache];
+        return (cacheReady && tmc_validate_rom(path.UTF8String, NULL, 0))
+            ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
+    }    return ZELDAGameStatusNeedsFile;
 }
 
 - (NSString *)statusText {
@@ -123,8 +132,8 @@
                                        system:@"GBA"
                                   systemColor:[UIColor colorWithRed:0.35 green:0.35 blue:0.85 alpha:1.0]
                                  dataFileName:@"minishcap.gba"
-                          dataFileDescription:@"The Minish Cap (USA) (.gba)"
-                              engineAvailable:NO
+                          dataFileDescription:@"The Minish Cap (USA) (.gba) — SHA-1 b4bd50e4…"
+                              engineAvailable:YES
                                     buttonSet:ZELDAPadButtonSetGBA],
             [[ZELDAGame alloc] initWithGameId:@"earthbound"
                                         title:@"EarthBound"
