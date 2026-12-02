@@ -272,11 +272,25 @@ bool load_and_resolve(const std::string& dll, uint32_t pc,
 #else
 #include <dlfcn.h>
 
+#if defined(__APPLE__)
+// Apple platforms have no shell and no compiler on the device, and
+// system() is unavailable in the iOS SDK — so an overlay can never
+// be compiled here. Report the spawn as failed; the self-heal path
+// is pinned off on iOS anyway (strict-static +
+// GBARECOMP_SELFHEAL_RECOMPILE=0), so this is unreachable in the
+// app — it only needs to compile.
+int run_process(const std::string&, const std::string&, std::string* err) {
+    if (err)
+        *err = "overlay compilation is not available on Apple platforms (no compiler on device)";
+    return -1;
+}
+#else
 int run_process(const std::string& cmdline, const std::string& logpath,
                 std::string*) {
     std::string c = cmdline + " > \"" + logpath + "\" 2>&1";
     return std::system(c.c_str());
 }
+#endif
 // POSIX mirror of the Win32 path above: dlopen/dlsym for
 // LoadLibrary/GetProcAddress. Until this existed, every heal off Windows failed
 // with "overlay loading unimplemented on this platform", so a macOS or Linux

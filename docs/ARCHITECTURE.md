@@ -312,13 +312,15 @@ ways:
   third AVAudioEngine node at 65,536 Hz beside ALTTP's 44.1 kHz and
   EarthBound's 32 kHz nodes (the engine is rebuilt when the rate
   changes).
-- **The vendored framework is patched, not pristine.** Four small
+- **The vendored framework is patched, not pristine.** Five small
   patches (see `engines/gt/patches/README.md`): `StackedThread` (an
   explicitly-sized thread — iOS secondary threads default to 512 KiB,
   the guest needs the framework's 256 MiB mobile reservation),
   the stack guard on Apple (Linux-only upstream), the TCP game
-  thread on the mobile reservation, and a `flush_save` TCP command
-  (the TCP path otherwise flushes the battery save only on exit).
+  thread on the mobile reservation, a `flush_save` TCP command
+  (the TCP path otherwise flushes the battery save only on exit),
+  and a no-`system()` stub for the overlay compiler on Apple (the
+  iOS SDK bans `system()` outright).
   The mGBA oracle (`third_party/mgba`) is not vendored — it was
   spike-only.
 - **Stop-on-quit lifecycle, EarthBound-style.** `run_game()` cannot

@@ -7,14 +7,14 @@ of time by mstan/gbarecomp and runs as native code.
 ## What lives here
 
 - `gbarecomp/` — the vendored mstan/gbarecomp framework @ 75540b2
-  (pristine except for the four small patches in `patches/README.md`).
+  (pristine except for the five small patches in `patches/README.md`).
 - `host/gt_host.h`, `host/gt_host.cpp` — the only API the launcher
   calls. Host-stepped over the runtime's TCP debug seam (see below).
 - `gt2.toml` — the spike's per-binary config (self-heal rounds 1–9,
   identity, entry). Provenance only; the app build does not read it —
   the generated code was built from it once, and the runtime falls
   back to the built-in identity in `gt_host.cpp`.
-- `patches/README.md` — vendor scope, the four patches with reasons,
+- `patches/README.md` — vendor scope, the five patches with reasons,
   and the verification evidence.
 
 ## What does NOT live here

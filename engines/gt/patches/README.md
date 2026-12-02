@@ -29,8 +29,10 @@ reserves 256 MiB for the game thread), and the stack guard that would
 catch an overrun is Linux-only upstream. The TCP debug seam — the
 proven iOS host seam — also flushes the battery save only on exit, so
 a host that parks without quitting (mobile backgrounding) could not
-save. Each patch below is the smallest change that closes one of those
-gaps; none changes guest behaviour, pixels, or audio.
+save. The self-heal overlay compiler shells out with `system()`,
+which the iOS SDK bans outright. Each patch below is the smallest
+change that closes one of those gaps; none changes guest behaviour,
+pixels, or audio.
 
 Verified on Linux (patch-test host, `/tmp/gt-patch-test`): the patched
 binary re-ran the spike's 7,000-frame TCP drive byte-identical to the
@@ -110,10 +112,26 @@ is a harmless no-op — verified: two `flush_save` calls on the boot
 path both answered `flushed:true` with no `.sav` created, because
 GT Advance 2 never wrote its EEPROM in 7,000 frames.
 
+## Patch 5 — no `system()` on Apple (overlay compiler stub)
+
+File: `src/runtime/overlay_compile.cpp`
+
+The POSIX `run_process()` (the self-heal overlay compiler's child
+spawner) shells out with `std::system()` — which the iOS SDK bans
+(`'system' is unavailable: not available on iOS`), the only error in
+CI run 46905782273. On Apple the function now reports the spawn as
+failed (`-1` + "overlay compilation is not available on Apple
+platforms") instead of calling `system()`. This is unreachable in
+the app — the self-heal path is pinned off on iOS (strict-static +
+`GBARECOMP_SELFHEAL_RECOMPILE=0`) and no compiler exists on a device
+— it only needs to compile. The `dlopen`-based `load_and_resolve`
+beside it is untouched (it compiles on iOS; it just never runs).
+The Linux/macOS `system()` path is unchanged.
+
 ## Re-vendoring
 
 To update the framework: copy the new upstream tree over
 `engines/gt/gbarecomp/` with the same exclusions, then re-apply the
-four patches above (they are small and self-contained; the diffs
+five patches above (they are small and self-contained; the diffs
 against 75540b2 are the reference). Re-run the 7,000-frame TCP drive
 and the `flush_save` probe before calling it done.
