@@ -1,14 +1,15 @@
 // Zelda Unified — the game host screen (see EngineHostViewController.h).
 //
 // One shared Metal view for every engine: the engine renders its CPU
-// framebuffer (256x224 ARGB8888 for ALTTP) and the host uploads it into
-// one BGRA8Unorm texture, drawn aspect-fit with a nearest sampler so the
-// pixels stay crisp.
+// framebuffer (256x224 ARGB8888 for ALTTP, 160x144 for Link's
+// Awakening) and the host uploads it into one BGRA8Unorm texture,
+// drawn aspect-fit with a nearest sampler so the pixels stay crisp.
 
 #import "EngineHostViewController.h"
 #import "ZELDAPadOverlay.h"
 #import "ZELDAButtonIcon.h"
 #import "zelda_alttp_host.h"
+#import "la_host.h"
 #import <AVFoundation/AVFoundation.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -53,6 +54,12 @@ static NSString *const kMetalShaderSource =
     id<MTLBuffer> _uvBuffer;
     id<MTLSamplerState> _sampler;
     uint8_t *_framebuffer;
+    // Per-game frame geometry: ALTTP is 256x224, Link's Awakening is
+    // 160x144. Every texture / buffer / aspect computation uses these,
+    // never the ALTTP constants directly.
+    NSUInteger _frameWidth;
+    NSUInteger _frameHeight;
+    BOOL _isLA;
     CADisplayLink *_displayLink;
     ZELDAPadOverlay *_overlay;
     // The equipped item id last shown on the Y button (-1 = none yet,
@@ -72,6 +79,9 @@ static NSString *const kMetalShaderSource =
 - (instancetype)initWithGame:(ZELDAGame *)game {
     if ((self = [super init])) {
         _game = game;
+        _isLA = [game.gameId isEqualToString:@"la"];
+        _frameWidth = _isLA ? LA_FRAME_WIDTH : ZELDA_ALTTP_FRAME_WIDTH;
+        _frameHeight = _isLA ? LA_FRAME_HEIGHT : ZELDA_ALTTP_FRAME_HEIGHT;
     }
     return self;
 }
@@ -120,8 +130,8 @@ static NSString *const kMetalShaderSource =
     _commandQueue = [_device newCommandQueue];
 
     MTLTextureDescriptor *texDesc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
-                                                                                         width:ZELDA_ALTTP_FRAME_WIDTH
-                                                                                        height:ZELDA_ALTTP_FRAME_HEIGHT
+                                                                                         width:_frameWidth
+                                                                                        height:_frameHeight
                                                                                      mipmapped:NO];
     texDesc.usage = MTLTextureUsageShaderRead;
     _gameTexture = [_device newTextureWithDescriptor:texDesc];
@@ -136,9 +146,9 @@ static NSString *const kMetalShaderSource =
     samplerDesc.tAddressMode = MTLSamplerAddressModeClampToEdge;
     _sampler = [_device newSamplerStateWithDescriptor:samplerDesc];
 
-    _framebuffer = malloc(ZELDA_ALTTP_FRAME_WIDTH * ZELDA_ALTTP_FRAME_HEIGHT *
+    _framebuffer = malloc(_frameWidth * _frameHeight *
                           ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
-    memset(_framebuffer, 0, ZELDA_ALTTP_FRAME_WIDTH * ZELDA_ALTTP_FRAME_HEIGHT *
+    memset(_framebuffer, 0, _frameWidth * _frameHeight *
                             ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
 
     _overlay = [[ZELDAPadOverlay alloc] initWithGameId:self.game.gameId
@@ -202,7 +212,7 @@ static NSString *const kMetalShaderSource =
     if (_posBuffer == nil || _uvBuffer == nil)
         return;
     CGFloat viewAspect = self.view.bounds.size.width / MAX(1.0, self.view.bounds.size.height);
-    CGFloat gameAspect = (CGFloat)ZELDA_ALTTP_FRAME_WIDTH / (CGFloat)ZELDA_ALTTP_FRAME_HEIGHT;
+    CGFloat gameAspect = (CGFloat)_frameWidth / (CGFloat)_frameHeight;
     float sx = 1.0f, sy = 1.0f;
     if (viewAspect > gameAspect)
         sx = (float)(gameAspect / viewAspect);
@@ -227,25 +237,31 @@ static NSString *const kMetalShaderSource =
     NSString *dataDir = [self.game dataDirectory];
     NSError *error = nil;
     [fm createDirectoryAtPath:dataDir withIntermediateDirectories:YES attributes:nil error:&error];
-    [fm createDirectoryAtPath:[dataDir stringByAppendingPathComponent:@"saves"]
-        withIntermediateDirectories:YES attributes:nil error:&error];
-    // The engine reads zelda3_assets.dat from the data directory. When
-    // nothing was imported yet, seed it from the bundled copy (merged
-    // IPA) after validating it — the same validation the import screen
-    // applies. An imported file always wins: this only runs when the
-    // data directory has no file yet.
-    NSString *importedPath = [dataDir stringByAppendingPathComponent:self.game.dataFileName];
-    if (![fm fileExistsAtPath:importedPath]) {
-        NSString *bundled = [self.game bundledDataFilePath];
-        if (bundled != nil && zelda_alttp_validate_assets(bundled.UTF8String))
-            [fm copyItemAtPath:bundled toPath:importedPath error:nil];
-    }
-    // The shipped 4:3-defaults config, copied in on first launch.
-    NSString *iniPath = [dataDir stringByAppendingPathComponent:@"zelda3.ini"];
-    if (![fm fileExistsAtPath:iniPath]) {
-        NSString *bundled = [[NSBundle mainBundle] pathForResource:@"zelda3" ofType:@"ini"];
-        if (bundled != nil)
-            [fm copyItemAtPath:bundled toPath:iniPath error:nil];
+    if (!_isLA) {
+        // ALTTP only: the saves folder, the bundled .dat seed, and the
+        // shipped config. Link's Awakening keeps its save at
+        // Documents/la/linksawakening.sav and needs none of this — the
+        // ROM is baked into the binary.
+        [fm createDirectoryAtPath:[dataDir stringByAppendingPathComponent:@"saves"]
+            withIntermediateDirectories:YES attributes:nil error:&error];
+        // The engine reads zelda3_assets.dat from the data directory. When
+        // nothing was imported yet, seed it from the bundled copy (merged
+        // IPA) after validating it — the same validation the import screen
+        // applies. An imported file always wins: this only runs when the
+        // data directory has no file yet.
+        NSString *importedPath = [dataDir stringByAppendingPathComponent:self.game.dataFileName];
+        if (![fm fileExistsAtPath:importedPath]) {
+            NSString *bundled = [self.game bundledDataFilePath];
+            if (bundled != nil && zelda_alttp_validate_assets(bundled.UTF8String))
+                [fm copyItemAtPath:bundled toPath:importedPath error:nil];
+        }
+        // The shipped 4:3-defaults config, copied in on first launch.
+        NSString *iniPath = [dataDir stringByAppendingPathComponent:@"zelda3.ini"];
+        if (![fm fileExistsAtPath:iniPath]) {
+            NSString *bundled = [[NSBundle mainBundle] pathForResource:@"zelda3" ofType:@"ini"];
+            if (bundled != nil)
+                [fm copyItemAtPath:bundled toPath:iniPath error:nil];
+        }
     }
     char errbuf[256] = {0};
     // SDL's iOS audio driver cannot open a device until the app has an
@@ -261,7 +277,9 @@ static NSString *const kMetalShaderSource =
     [session setActive:YES error:&sessionError];
     if (sessionError != nil)
         NSLog(@"ZeldaUnified: could not activate audio session: %@", sessionError);
-    if (zelda_alttp_start(dataDir.UTF8String, errbuf, sizeof(errbuf)) != 0) {
+    int startRc = _isLA ? la_start(dataDir.UTF8String, errbuf, sizeof(errbuf))
+                        : zelda_alttp_start(dataDir.UTF8String, errbuf, sizeof(errbuf));
+    if (startRc != 0) {
         [self showFatalError:[NSString stringWithFormat:@"Could not start the game: %s", errbuf]];
         return;
     }
@@ -292,6 +310,10 @@ static NSString *const kMetalShaderSource =
             NSLog(@"ZeldaUnified: could not make the audio format, starting silent");
             return;
         }
+        // The game never changes while this controller lives, so the
+        // render block captures the flag by value (no self capture, no
+        // retain cycle on the real-time thread).
+        BOOL isLA = _isLA;
         AVAudioSourceNode *node = [[AVAudioSourceNode alloc] initWithFormat:format
                                                                  renderBlock:^OSStatus(BOOL *isSilence,
                                                                                        const AudioTimeStamp *timestamp,
@@ -302,8 +324,12 @@ static NSString *const kMetalShaderSource =
                 *isSilence = YES;
                 return noErr;
             }
-            zelda_alttp_render_audio((int16_t *)outputData->mBuffers[0].mData,
-                                     (int)frameCount, 2);
+            if (isLA)
+                la_render_audio((int16_t *)outputData->mBuffers[0].mData,
+                                (int)frameCount, 2);
+            else
+                zelda_alttp_render_audio((int16_t *)outputData->mBuffers[0].mData,
+                                         (int)frameCount, 2);
             *isSilence = NO;
             return noErr;
         }];
@@ -353,8 +379,14 @@ static NSString *const kMetalShaderSource =
 - (void)resumeEngine {
     // A parked engine is still resident (no upstream teardown); relaunch
     // is a reset to the title screen, SRAM kept.
-    zelda_alttp_reset();
-    zelda_alttp_set_paused(false);
+    if (_isLA)
+        la_reset();
+    else
+        zelda_alttp_reset();
+    if (_isLA)
+        la_set_paused(false);
+    else
+        zelda_alttp_set_paused(false);
     _engineParked = NO;
     [self resumeAudioEngine];
     [self startDisplayLink];
@@ -366,8 +398,12 @@ static NSString *const kMetalShaderSource =
     [self stopDisplayLink];
     [self pauseAudioEngine];
     [_overlay clearTouchInput];
-    if (_engineStarted)
-        zelda_alttp_stop();  // saves SRAM, silences audio
+    if (_engineStarted) {
+        if (_isLA)
+            la_stop();  // saves SRAM, silences audio
+        else
+            zelda_alttp_stop();  // saves SRAM, silences audio
+    }
     _engineParked = YES;
 }
 
@@ -386,13 +422,22 @@ static NSString *const kMetalShaderSource =
 - (void)tick:(CADisplayLink *)link {
     if (_engineParked || !_engineStarted)
         return;
-    zelda_alttp_step((int)_overlay.inputMask, _framebuffer,
-                     ZELDA_ALTTP_FRAME_WIDTH * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
-    [_gameTexture replaceRegion:MTLRegionMake2D(0, 0, ZELDA_ALTTP_FRAME_WIDTH, ZELDA_ALTTP_FRAME_HEIGHT)
+    if (_isLA) {
+        // la_step paces internally (59.7275 Hz, 0..=5 frames per tick)
+        // and presents the last finished frame.
+        la_step((int)_overlay.inputMask, _framebuffer,
+                _frameWidth * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
+    } else {
+        zelda_alttp_step((int)_overlay.inputMask, _framebuffer,
+                         _frameWidth * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
+    }
+    [_gameTexture replaceRegion:MTLRegionMake2D(0, 0, _frameWidth, _frameHeight)
                     mipmapLevel:0
                       withBytes:_framebuffer
-                    bytesPerRow:ZELDA_ALTTP_FRAME_WIDTH * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL];
+                    bytesPerRow:_frameWidth * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL];
     [self renderFrame];
+    if (_isLA)
+        return;
     // Live item picture: Y shows the item Link has equipped. The
     // accessor reads one byte of engine RAM; the picture only swaps
     // when the item actually changed.
@@ -433,20 +478,30 @@ static NSString *const kMetalShaderSource =
     [self stopDisplayLink];
     [self pauseAudioEngine];
     [_overlay clearTouchInput];
-    zelda_alttp_set_paused(true);
+    if (_isLA)
+        la_set_paused(true);
+    else
+        zelda_alttp_set_paused(true);
 }
 
 - (void)applicationDidBecomeActive {
     if (!_engineStarted || _engineParked)
         return;
-    zelda_alttp_set_paused(false);
+    if (_isLA)
+        la_set_paused(false);
+    else
+        zelda_alttp_set_paused(false);
     [self resumeAudioEngine];
     [self startDisplayLink];
 }
 
 - (void)applicationDidEnterBackground {
-    if (_engineStarted)
-        zelda_alttp_save_sram();
+    if (_engineStarted) {
+        if (_isLA)
+            la_save_sram();
+        else
+            zelda_alttp_save_sram();
+    }
 }
 
 // ---------------------------------------------------------------- menu

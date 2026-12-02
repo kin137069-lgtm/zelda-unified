@@ -7,7 +7,9 @@ phase 1 actually builds.
 ## Shape
 
 One Xcode app target, one engine static library per game, one UIKit
-launcher. Phase 1: launcher + A Link to the Past only.
+launcher. Phase 1: launcher + A Link to the Past only. Phase 3 adds
+Link's Awakening (LinksAwakening) as the second engine, same launcher,
+same Metal view, same AVAudioEngine audio path.
 
 ```
 zelda-unified/
@@ -22,6 +24,7 @@ zelda-unified/
 │   ├── GameRegistry.*              the five games' metadata + save paths
 │   ├── Info.plist, LaunchScreen.storyboard, Assets.xcassets
 ├── engines/alttp/                  pinned snesrev/zelda3 @ 45a149d8 + host glue
+├── engines/la/                     pinned sp00nznet/LinksAwakening v0.1.0 @ 58437d3 + host glue
 ├── shared/controls/                ZELDAPadOverlay (D-pad + bubble buttons)
 └── .github/workflows/ios-app-only.yml
 ```
@@ -110,3 +113,52 @@ cycles because nothing is re-allocated.
 `[Features]` off, `EnableMSU = false`. The widescreen/enhanced paths
 carry the known RAM-mismatch bug reports (upstream #246, #255, #245,
 #242); the stock path is the fully-playable one.
+
+## Phase 3 — Link's Awakening (LinksAwakening v0.1.0 @ 58437d3, gb-recompiled @ c50ca3c)
+
+Full findings + exact plan (as implemented):
+`~/workspace/zelda-unified/phase3-notes.md` (kept out of this repo).
+
+The engine is a static recomp plus a small interpreter fallback
+(`gb_interpret`) for the few jumps the recompiler cannot resolve —
+the same shape as Zelda II, which the user already accepted as native.
+It fits the host-driven model exactly: `gb_run_frame` runs one frame
+at 59.7275 Hz, `gb_get_framebuffer` is already a 160×144 ARGB8888 CPU
+framebuffer, and audio is already a push callback (`on_audio_sample`,
+stereo int16 at 44,100 Hz). There is no SDL in the audio path at all
+(the APU is pure synthesis; SDL audio lives only in the desktop
+platform backend, which is not built).
+
+**Beta, not certified:** upstream's claim is "boots and plays through
+dungeons on Windows" (screenshots through Tail Cave), with zero open
+gameplay bug reports — but no full playthrough to the end and no
+conformance harness yet. The picker must not claim a full
+playthrough. The ROM is compiled into the binary (`gen/rom_rom.c`),
+so there is no import flow: the registry marks LA installed once the
+binary lands, and saves are `Documents/la/linksawakening.sav` (32 KiB
+battery RAM, atomic write-through). `gen/` itself is generated
+privately from the user's own DX ROM (SHA-1 `1c091225…`) and fetched
+from the private data repo before configure — `rom.c` is stored
+gzip-compressed there (raw 105,226,452 B, over GitHub's 100 MiB
+per-file limit) and gunzipped + SHA-1-verified by the workflow.
+
+**Host wiring:** `EngineHostViewController` branches on the game —
+same Metal view, same AVAudioEngine node, same CADisplayLink. Frame
+geometry is per-game (ALTTP 256×224, LA 160×144). The shared input
+mask translates to the runtime's active-low joypad globals inside
+`la_host.c` (dpad Up 0x04 Down 0x08 Left 0x02 Right 0x01; buttons A
+0x01 B 0x02 Select 0x04 Start 0x08). LA uses the NES button set (A/B
++ Start/Select, B = sword icon). The 59.7275 Hz pacer lives in
+`la_step` (ported from Zelda II's `AudioPacer`: wall-clock
+accumulation, 0..=5 steps per tick, FIFO-depth nudge rate-limited to
+once per second).
+
+**Build:** CMake adds `la_gbrt` (explicit source list, NOT the
+runtime's CMake — it would drag in `platform_sdl.cpp`), `la_game`
+(`gen/rom.c` + `gen/rom_rom.c`) and `la_host`, linked as plain target
+entries; `LA_HAS_IMGUI=OFF`, `LA_HAS_MULTIPLAYER=OFF`. The 105 MB
+`rom.c` TU takes 5–15 min on the macOS runner (workflow timeout 180
+min, Release/`-O2`). `rom.c`'s `gb_dispatch` / `gb_dispatch_call`
+are the strong definitions; the runtime's copies are weak by design.
+Host test (Linux): headless harness stepping frames — title renders
+(non-zero pixels), non-zero audio samples, SRAM round-trip.
