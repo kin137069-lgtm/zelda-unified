@@ -7,6 +7,7 @@
 #import "earthbound_host.h"
 #import "zelda1_host.h"
 #import "gt_host.h"
+#import "cmr2_host.h"
 
 @implementation ZELDAGame
 
@@ -118,6 +119,10 @@
     // SHA-1 7a7c2a76…) before it ever starts.
     if ([self.gameId isEqualToString:@"gt2"])
         return gt_validate_rom(path.UTF8String, NULL, 0) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
+    // Colin McRae Rally 2.0: the ROM must be the USA dump (4,194,304
+    // bytes, SHA-1 c29cb5e9…) before it ever starts.
+    if ([self.gameId isEqualToString:@"cmr2"])
+        return cmr2_validate_rom(path.UTF8String, NULL, 0) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
     return ZELDAGameStatusNeedsFile;
 }
 
@@ -192,6 +197,14 @@
                                   systemColor:[UIColor colorWithRed:0.90 green:0.55 blue:0.15 alpha:1.0]
                                  dataFileName:@"gtadvance2.gba"
                           dataFileDescription:@"GT Advance 2 (USA) (.gba) — SHA-1 7a7c2a76…"
+                              engineAvailable:YES
+                                    buttonSet:ZELDAPadButtonSetGBA],
+            [[ZELDAGame alloc] initWithGameId:@"cmr2"
+                                        title:@"Colin McRae Rally 2.0"
+                                       system:@"GBA"
+                                  systemColor:[UIColor colorWithRed:0.10 green:0.30 blue:0.70 alpha:1.0]
+                                 dataFileName:@"colinmcrae2.gba"
+                          dataFileDescription:@"Colin McRae Rally 2.0 (USA) (.gba) — SHA-1 c29cb5e9…"
                               engineAvailable:YES
                                     buttonSet:ZELDAPadButtonSetGBA],
         ];

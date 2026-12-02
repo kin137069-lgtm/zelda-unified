@@ -535,6 +535,22 @@ if(NOT EXISTS ${GT_DATA_FETCH_DIR}/generated/recompiled.h
     message(FATAL_ERROR "Pre-generated GT Advance 2 code not found in ${GT_DATA_FETCH_DIR}. The workflow fetches it from the private data repo (kin137069-lgtm/zelda-unified-data, gt2/) before configure — check the fetch step and the GAME_DATA_TOKEN secret.")
 endif()
 
+# Colin McRae Rally 2.0: the pre-generated code, generated with
+# --output-prefix cmr2_ (see engines/gt/host/cmr2_host.h and
+# ~/workspace/zelda-unified/phase10-notes.md "The two-program problem").
+# Same private data repo, cmr2/ — same rules as GT2: build dir only,
+# never in the IPA. The symbol map is published in the data repo for
+# offline PC -> name resolution but is NOT built into the app (it
+# would register into the runtime's single global cart map and make
+# GT Advance 2's debug PCs resolve against Colin McRae Rally 2.0
+# names — see cmr2/CMakeLists.txt).
+set(CMR2_DATA_FETCH_DIR ${CMAKE_BINARY_DIR}/cmr2-data)
+if(NOT EXISTS ${CMR2_DATA_FETCH_DIR}/generated/cmr2_recompiled.h
+   OR NOT EXISTS ${CMR2_DATA_FETCH_DIR}/generated/cmr2_dispatch_table.cpp
+   OR NOT EXISTS ${CMR2_DATA_FETCH_DIR}/CMakeLists.txt)
+    message(FATAL_ERROR "Pre-generated Colin McRae Rally 2.0 code not found in ${CMR2_DATA_FETCH_DIR}. The workflow fetches it from the private data repo (kin137069-lgtm/zelda-unified-data, cmr2/) before configure — check the fetch step and the GAME_DATA_TOKEN secret.")
+endif()
+
 # The framework's SDL2 discovery must not pick up a host SDL2 on the
 # build machine: the iOS path builds host_window as a stub and never
 # links SDL (the app's own SDL2, built above for ALTTP, is a separate
@@ -548,9 +564,11 @@ set(SDL2_LIBRARY "SDL2_LIBRARY-NOTFOUND" CACHE FILEPATH "" FORCE)
 set(GBARECOMP_SELFHEAL_RECOMPILE_DEFAULT OFF CACHE BOOL "" FORCE)
 add_subdirectory(${GT_DIR}/gbarecomp gbarecomp_build EXCLUDE_FROM_ALL)
 add_subdirectory(${GT_DATA_FETCH_DIR} gt2_data_build)
+add_subdirectory(${CMR2_DATA_FETCH_DIR} cmr2_data_build)
 # dispatch_table.cpp includes "native_program.h" from the framework's
 # src/armv4t — the generated project only ships framework/include/.
 target_include_directories(gbarecomp_game PRIVATE ${GT_DIR}/gbarecomp/src/armv4t)
+target_include_directories(cmr2_game PRIVATE ${GT_DIR}/gbarecomp/src/armv4t)
 
 # The iOS glue: the gt_* C API the launcher calls (see
 # engines/gt/host/gt_host.h). C++20, hidden symbol visibility; only
@@ -571,6 +589,25 @@ gbarecomp_target_runtime(gt_host)
 target_link_libraries(gt_host PRIVATE gbarecomp_game)
 target_compile_options(gt_host PRIVATE -fvisibility=hidden)
 set_target_properties(gt_host PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
+
+# The iOS glue: the cmr2_* C API the launcher calls (see
+# engines/gt/host/cmr2_host.h). Same shape as gt_host, own session,
+# own TCP port (19844). Links the prefixed CMR2 program (cmr2_game);
+# the cmr2_kNativeProgram descriptor is what cmr2_start() hands to
+# run_game() via RunOptions::select_native_program (Patch 6).
+add_library(cmr2_host STATIC
+  engines/gt/host/cmr2_host.cpp
+)
+target_include_directories(cmr2_host PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/engines/gt/host
+)
+target_include_directories(cmr2_host PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/shared/controls
+)
+gbarecomp_target_runtime(cmr2_host)
+target_link_libraries(cmr2_host PRIVATE cmr2_game)
+target_compile_options(cmr2_host PRIVATE -fvisibility=hidden)
+set_target_properties(cmr2_host PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
 # ---------------------------------------------------------------- launcher
 add_executable(ZeldaUnified MACOSX_BUNDLE
   apps/launcher/main.m
@@ -637,6 +674,7 @@ target_link_libraries(ZeldaUnified PRIVATE
   la_host
   zelda1
   gt_host
+  cmr2_host
   SDL2
   "-framework UIKit"
   "-framework Foundation"

@@ -16,6 +16,7 @@
 #import "la_host.h"
 #import "zelda1_host.h"
 #import "gt_host.h"
+#import "cmr2_host.h"
 #import <AVFoundation/AVFoundation.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -120,6 +121,9 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
     // GT Advance 2 (host-stepped over the runtime's TCP seam, like
     // EarthBound): the frame geometry is the GBA's 240x160.
     BOOL _isGT2;
+    // Colin McRae Rally 2.0 (same seam, same geometry, its own prefixed
+    // native program selected by cmr2_start — see cmr2_host.h).
+    BOOL _isCMR2;
     // Sound: AVAudioEngine drives the engine's SPC audio
     // (zelda_alttp_render_audio) from a source node. The audio-only SDL
     // path played silent on device (its device starts paused and only
@@ -140,6 +144,10 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
     return [self.game.gameId isEqualToString:@"gt2"];
 }
 
+- (BOOL)isCMR2 {
+    return [self.game.gameId isEqualToString:@"cmr2"];
+}
+
 - (instancetype)initWithGame:(ZELDAGame *)game {
     if ((self = [super init])) {
         _game = game;
@@ -148,12 +156,16 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
         _isZelda1 = [game.gameId isEqualToString:@"zelda1"];
         _isTMC = [game.gameId isEqualToString:@"tmc"];
         _isGT2 = [game.gameId isEqualToString:@"gt2"];
+        _isCMR2 = [game.gameId isEqualToString:@"cmr2"];
         if (_isTMC) {
             _frameWidth = TMC_FRAME_WIDTH;
             _frameHeight = TMC_FRAME_HEIGHT;
         } else if (_isGT2) {
             _frameWidth = GT_FRAME_WIDTH;
             _frameHeight = GT_FRAME_HEIGHT;
+        } else if (_isCMR2) {
+            _frameWidth = CMR2_FRAME_WIDTH;
+            _frameHeight = CMR2_FRAME_HEIGHT;
         } else if (_isZelda2) {
             _frameWidth = ZELDA2_FRAME_WIDTH;
             _frameHeight = ZELDA2_FRAME_HEIGHT;
@@ -344,6 +356,10 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
         [self startGT2Engine];
         return;
     }
+    if ([self isCMR2]) {
+        [self startCMR2Engine];
+        return;
+    }
     NSFileManager *fm = [NSFileManager defaultManager];
     NSString *dataDir = [self.game dataDirectory];
     NSError *error = nil;
@@ -529,6 +545,41 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
     [self startDisplayLink];
 }
 
+// Colin McRae Rally 2.0: host-stepped over the runtime's TCP seam (see
+// cmr2_host.h), like GT Advance 2 — one cmr2_step per display tick,
+// audio through cmr2_render_audio at 65,536 Hz. Same stop-on-quit
+// lifecycle: park destroys the session (cmr2_stop flushes the 512-byte
+// EEPROM save and quits the game thread), and relaunch starts fresh
+// from the kept ROM + save, back at the title screen. cmr2_start
+// selects CMR2's prefixed native program (Patch 6); GT Advance 2
+// stays the stock program and is unaffected.
+- (void)startCMR2Engine {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *dataDir = [self.game dataDirectory];
+    NSError *error = nil;
+    [fm createDirectoryAtPath:dataDir withIntermediateDirectories:YES attributes:nil error:&error];
+    NSString *romPath = [self.game dataFilePath];
+    if (romPath == nil) {
+        [self showFatalError:@"No game file imported yet."];
+        return;
+    }
+    // The EEPROM save lives in the game's own folder
+    // (Documents/cmr2/cmr2.sav); the runtime's player-owned state
+    // (config, diagnostics) goes under the same folder.
+    NSString *savePath = [dataDir stringByAppendingPathComponent:@"cmr2.sav"];
+    char errbuf[256] = {0};
+    [self activateAudioSession];
+    if (cmr2_start(romPath.UTF8String, savePath.UTF8String, dataDir.UTF8String,
+                 errbuf, sizeof(errbuf)) != 0) {
+        [self showFatalError:[NSString stringWithFormat:@"Could not start the game: %s", errbuf]];
+        return;
+    }
+    _engineStarted = YES;
+    _engineParked = NO;
+    [self startAudioEngine];
+    [self startDisplayLink];
+}
+
 // ---------------------------------------------------------------- audio
 // The engine's SPC audio, driven from AVAudioEngine (see
 // zelda_alttp_render_audio in zelda_alttp_host.h). The format matches
@@ -540,12 +591,13 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
 
 - (void)startAudioEngine {
     // The DSP rate is per game: ALTTP's SPC audio runs at 44100 Hz,
-    // EarthBound's at 32000 Hz, GT Advance 2's mono mixer at 65536 Hz.
-    // Switching games in one process rebuilds the engine at the other
-    // rate; the render block below is built for the game that owns
-    // this engine instance.
+    // EarthBound's at 32000 Hz, GT Advance 2's and Colin McRae Rally
+    // 2.0's mono mixers at 65536 Hz. Switching games in one process
+    // rebuilds the engine at the other rate; the render block below is
+    // built for the game that owns this engine instance.
     double rate = [self isEarthBound] ? (double)EARTHBOUND_AUDIO_SAMPLE_RATE
-                  : [self isGT2] ? (double)GT_AUDIO_SAMPLE_RATE : 44100.0;
+                  : [self isGT2] ? (double)GT_AUDIO_SAMPLE_RATE
+                  : [self isCMR2] ? (double)CMR2_AUDIO_SAMPLE_RATE : 44100.0;
     if (_audioEngineRunning && _audioSampleRate == rate)
         return;
     if (_audioEngine != nil && _audioSampleRate != rate)
@@ -568,6 +620,7 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
         BOOL isLA = _isLA;
         BOOL isZelda1 = _isZelda1;
         BOOL isGT = [self isGT2];
+        BOOL isCMR2 = [self isCMR2];
         AVAudioSourceNode *node = [[AVAudioSourceNode alloc] initWithFormat:format
                                                                  renderBlock:^OSStatus(BOOL *isSilence,
                                                                                        const AudioTimeStamp *timestamp,
@@ -583,6 +636,9 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
                                         (int)frameCount, 2);
             else if (isGT)
                 gt_render_audio((int16_t *)outputData->mBuffers[0].mData,
+                                (int)frameCount, 2);
+            else if (isCMR2)
+                cmr2_render_audio((int16_t *)outputData->mBuffers[0].mData,
                                 (int)frameCount, 2);
             else if (isZelda2)
                 zelda2_render_audio((int16_t *)outputData->mBuffers[0].mData,
@@ -659,6 +715,14 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
         [self startEngine];
         return;
     }
+    if ([self isCMR2]) {
+        // Same stop-on-quit shape as GT Advance 2: the session was
+        // destroyed on park (cmr2_stop flushes the save and quits the
+        // game thread); relaunch starts fresh from the kept ROM +
+        // save, back at the title screen.
+        [self startEngine];
+        return;
+    }
     if (_isTMC) {
         // A parked TMC engine resumes in place (paused, exact spot) —
         // no reset. The game thread is still resident; unpause it and
@@ -714,6 +778,8 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
             earthbound_stop();  // saves SRAM, destroys the session
         else if ([self isGT2])
             gt_stop();  // flushes the EEPROM save, destroys the session
+        else if ([self isCMR2])
+            cmr2_stop();  // flushes the EEPROM save, destroys the session
         else if (_isZelda2)
             zelda2_stop();  // saves SRAM, silences audio
         else if (_isLA)
@@ -777,6 +843,23 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
             [self showFatalError:[NSString stringWithFormat:@"The game stopped: %s", errbuf]];
             return;
         }
+    } else if ([self isCMR2]) {
+        char errbuf[256] = {0};
+        int stepped = cmr2_step((uint32_t)_overlay.inputMask, _framebuffer,
+                              CMR2_FRAME_WIDTH * CMR2_FRAME_BYTES_PER_PIXEL,
+                              errbuf, sizeof(errbuf));
+        if (stepped < 0) {
+            // Engine fault (lost connection to the game thread): the
+            // session is gone; park and show the error. A fault never
+            // corrupts a save (the save is only written on flush/quit,
+            // never mid-frame).
+            [self stopDisplayLink];
+            [self pauseAudioEngine];
+            [_overlay clearTouchInput];
+            _engineParked = YES;
+            [self showFatalError:[NSString stringWithFormat:@"The game stopped: %s", errbuf]];
+            return;
+        }
     } else if (_isZelda2) {
         zelda2_step(ZELDANESPadByte(_overlay.inputMask), _framebuffer,
                     _frameWidth * ZELDA2_FRAME_BYTES_PER_PIXEL);
@@ -797,7 +880,7 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
                       withBytes:_framebuffer
                     bytesPerRow:_frameWidth * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL];
     [self renderFrame];
-    if (_isZelda2 || [self isEarthBound] || _isLA || _isZelda1 || [self isGT2])
+    if (_isZelda2 || [self isEarthBound] || _isLA || _isZelda1 || [self isGT2] || [self isCMR2])
         return;
     // Live item picture: Y shows the item Link has equipped. The
     // accessor reads one byte of engine RAM; the picture only swaps
@@ -869,6 +952,8 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
         earthbound_set_paused(true);
     else if ([self isGT2])
         gt_set_paused(true);
+    else if ([self isCMR2])
+        cmr2_set_paused(true);
     else if (_isZelda2)
         zelda2_set_paused(true);
     else if (_isLA)
@@ -892,6 +977,8 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
         earthbound_set_paused(false);
     else if ([self isGT2])
         gt_set_paused(false);
+    else if ([self isCMR2])
+        cmr2_set_paused(false);
     else if (_isZelda2)
         zelda2_set_paused(false);
     else if (_isLA)
@@ -917,6 +1004,8 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
         earthbound_save_sram();
     else if ([self isGT2])
         gt_save();
+    else if ([self isCMR2])
+        cmr2_save();
     else if (_isZelda2)
         zelda2_save_sram();
     else if (_isLA)

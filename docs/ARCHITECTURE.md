@@ -434,15 +434,18 @@ ways:
   third AVAudioEngine node at 65,536 Hz beside ALTTP's 44.1 kHz and
   EarthBound's 32 kHz nodes (the engine is rebuilt when the rate
   changes).
-- **The vendored framework is patched, not pristine.** Five small
+- **The vendored framework is patched, not pristine.** Six small
   patches (see `engines/gt/patches/README.md`): `StackedThread` (an
   explicitly-sized thread — iOS secondary threads default to 512 KiB,
   the guest needs the framework's 256 MiB mobile reservation),
   the stack guard on Apple (Linux-only upstream), the TCP game
   thread on the mobile reservation, a `flush_save` TCP command
   (the TCP path otherwise flushes the battery save only on exit),
-  and a no-`system()` stub for the overlay compiler on Apple (the
-  iOS SDK bans `system()` outright).
+  a no-`system()` stub for the overlay compiler on Apple (the
+  iOS SDK bans `system()` outright), and direct native-program
+  selection (Patch 6 — lets a second generated program in the same
+  executable be selected per run; added for GT Advance 3, see
+  Phase 9).
   The mGBA oracle (`third_party/mgba`) is not vendored — it was
   spike-only.
 - **Stop-on-quit lifecycle, EarthBound-style.** `run_game()` cannot
@@ -474,6 +477,63 @@ demonstrated — in every spike path the car never finished leg 1, so
 the game never wrote its EEPROM and no `.sav` ever appeared. A save
 round-trip test needs a longer drive and is still open. Phase 8
 ships as a beta.
+
+## Phase 10 — Colin McRae Rally 2.0 (mstan/gbarecomp @ 75540b2, third program)
+
+Colin McRae Rally 2.0 (GBA, 2002) joins the app on branch
+`phase-10-cmr2`, on the same framework as Phases 8–9 — same TCP seam,
+same driving layout, same stop-on-quit lifecycle, same `cmr2_*` host
+shape. It differs in one structural way: it is a THIRD generated
+native program in the same executable, and GT2's and CMR2's generated
+code define the same symbols unprefixed (838 colliding symbols:
+`kDispatchTable`, `kDispatchTableLen`, `gf_*`).
+
+- **Prefixed generation.** CMR2 is generated with
+  `--output-prefix cmr2_` (symbols `cmr2_gf_*`,
+  `cmr2_kDispatchTable`, descriptor `cmr2_kNativeProgram`; no
+  auto-registration static initializers). GT2 stays the stock
+  unprefixed program. Regeneration verified byte-equivalent to the
+  final spike generation modulo the prefix (5,022 functions, 281 RAM
+  templates, 51,589-entry dispatch table).
+- **Direct program selection (Patch 6, reused unchanged).**
+  `cmr2_start()` hands `&cmr2_kNativeProgram` to `run_game()` via
+  `RunOptions::select_native_program`, installed after ROM
+  verification. See `engines/gt/patches/README.md` and
+  `~/workspace/zelda-unified/phase10-notes.md`.
+- **The symbol map is published but not built in.**
+  `cmr2_symbol_map.cpp` ships in the private data repo for offline
+  PC → name resolution, but linking it would register into the
+  runtime's single global cart map (last-wins) and make GT2's debug
+  PCs resolve against CMR2 names. GT2 keeps its correct map; CMR2
+  degrades to raw PCs.
+- **The `step` trap, fixed from the start.** `cmr2_step` sends
+  `"run_frames"` with `n=1`, never `"step"` — the TCP server's
+  `"step"` handler never reads the `"keyinput"` field, so keys sent
+  with `"step"` are silently dropped (found 2026-12-02 on GT Advance
+  3). The host test's full-path drive proves input lands: the menus
+  only advance if the keys arrive.
+- **What differs in the game itself.** The save is EEPROM 4 Kbit
+  (512 B, `Documents/cmr2/cmr2.sav`) — and unlike GT3, the save
+  round-trip is NOT proven (the game writes EEPROM only when a stage
+  is finished, and no spike drive finished the 6 km Finland stage —
+  blind driving, not a recomp bug; same open item as GT2, provable
+  on-device by a human driver). Controls are the same shared driving
+  layout, but CMR2's L/R are change view / handbrake — there is NO
+  gear shifting (the shared layout's L/R shift paddles do not apply).
+  Audio renders at 65,536 Hz like GT2. The race-scene sky renders
+  blue in the recomp vs orange sunset in the mGBA oracle — visual
+  only; game logic, physics, timer and speed all match mGBA.
+
+Completeness is bounded, not certified: the spike drove the full path
+(boot → Ubi Soft logo → title → language → main menu → Rally →
+Championship → New Game → Novice → one player → name "PL1" → car
+select → Automatic → Finland hub → Race → live race, car drives,
+gearbox shifts, timer runs) with `FULLY_STATIC`, 0 dispatch misses,
+on the 16,000-frame race path, and the prefixed build re-verified it
+(final frame byte-identical to the spike, SHA-256 6b51aa83…) — but
+only the Finland hub and the first stage's opening are verified;
+later countries/stages, other modes, and the 5-car selection are
+not. Phase 10 ships as a beta.
 
 ## v0.1.7 — bundled ROMs, EarthBound save, racing controls, startup animation
 
