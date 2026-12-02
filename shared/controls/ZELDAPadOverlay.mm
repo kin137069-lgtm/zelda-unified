@@ -58,6 +58,12 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     BOOL _menuOpen;
     BOOL _editing;
     uint32_t _inputMask;
+    // Fast-forward (GBA set only): a small ⏩ button above the face
+    // cluster. Held, not toggled — the game runs up to 4x while a
+    // finger is on it. Not part of inputMask; the host reads
+    // fastForwardHeld separately.
+    ZELDABubbleButton *_ffButton;
+    BOOL _fastForwardHeld;
     UITouch *_dpadTouch;
     CGPoint _dpadCenter;  // current D-pad centre (floating: where the thumb landed)
     UIView *_selected;
@@ -82,6 +88,10 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 
 - (uint32_t)inputMask {
     return _inputMask;
+}
+
+- (BOOL)fastForwardHeld {
+    return _fastForwardHeld;
 }
 
 - (UIButton *)menuButton {
@@ -171,6 +181,11 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         [self addButton:@"L" mask:ZELDAInputL identifier:@"L"];
     if (ZELDAPadButtonSetHasButton(_buttonSet, ZELDAInputR))
         [self addButton:@"R" mask:ZELDAInputR identifier:@"R"];
+    // Fast-forward: GBA only (Minish Cap). A plain button, not an
+    // input-mask button — it sets fastForwardHeld while held, and
+    // the host drives FrontendSetFastForward from it.
+    if (_buttonSet == ZELDAPadButtonSetGBA)
+        [self addFastForwardButton];
 
     _dpadGroup = [UIView new];
     _dpadGroup.accessibilityLabel = @"D-pad";
@@ -233,6 +248,24 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     button.userInteractionEnabled = NO;  // visual only; the overlay tracks the D-pad
     [_dpadGroup addSubview:button];
     return button;
+}
+
+- (ZELDABubbleButton *)addFastForwardButton {
+    _ffButton = [ZELDABubbleButton buttonWithType:UIButtonTypeSystem];
+    [_ffButton setTitle:@"⏩" forState:UIControlStateNormal];
+    [_ffButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    _ffButton.titleLabel.font = [UIFont systemFontOfSize:18.0 weight:UIFontWeightBold];
+    _ffButton.backgroundColor = [ZELDALook colorGrey];
+    _ffButton.layer.borderWidth = 2.0;
+    _ffButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.36].CGColor;
+    _ffButton.accessibilityLabel = @"Fast-forward";
+    _ffButton.accessibilityIdentifier = @"FF";
+    [_ffButton addTarget:self action:@selector(ffDown:) forControlEvents:UIControlEventTouchDown];
+    [_ffButton addTarget:self action:@selector(ffUp:)
+        forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    [self addSubview:_ffButton];
+    [self addEditGestures:_ffButton];
+    return _ffButton;
 }
 
 - (ZELDABubbleButton *)buttonWithMask:(uint32_t)mask {
@@ -391,6 +424,23 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     button.transform = CGAffineTransformIdentity;
 }
 
+// Fast-forward: held, not toggled. While a finger is on ⏩ the
+// game runs up to 4x; lifting it returns to normal speed.
+- (void)ffDown:(ZELDABubbleButton *)button {
+    if (_editing)
+        return;
+    [self noteTouchActivity];
+    _fastForwardHeld = YES;
+    button.transform = CGAffineTransformMakeScale(0.92, 0.92);
+}
+
+- (void)ffUp:(ZELDABubbleButton *)button {
+    if (_editing)
+        return;
+    _fastForwardHeld = NO;
+    button.transform = CGAffineTransformIdentity;
+}
+
 - (uint32_t)maskForIdentifier:(NSString *)identifier {
     if ([identifier isEqualToString:@"A"]) return ZELDAInputA;
     if ([identifier isEqualToString:@"B"]) return ZELDAInputB;
@@ -411,6 +461,8 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     _dpadThumb.center = CGPointMake(_dpadGroup.bounds.size.width * 0.5, _dpadGroup.bounds.size.height * 0.5);
     for (ZELDABubbleButton *button in _buttons)
         button.transform = CGAffineTransformIdentity;
+    _fastForwardHeld = NO;
+    _ffButton.transform = CGAffineTransformIdentity;
     if (!self.settings.fixedDPad && !_editing)
         _dpadGroup.hidden = YES;
 }
@@ -648,6 +700,11 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         defaultFrame:FrameAtNormalizedCenter(safe, 0.06, 0.07, 56, 28)];
     [self placeButtonWithMask:ZELDAInputR identifier:@"R"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.94, 0.07, 56, 28)];
+    // Fast-forward: top-right of the button cluster, above A/X and
+    // clear of R and the ⋯ menu. GBA only; nil for other games.
+    if (_ffButton != nil)
+        [self place:_ffButton identifier:@"FF"
+            defaultFrame:FrameAtNormalizedCenter(safe, 0.955, 0.40, 44, 44)];
     // Don't re-place the D-pad mid-touch: in floating mode its position
     // is the thumb's landing spot, not its saved/default spot.
     if (_dpadTouch == nil)
@@ -657,6 +714,8 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 
     for (ZELDABubbleButton *button in _buttons)
         button.layer.cornerRadius = MIN(button.bounds.size.width, button.bounds.size.height) * 0.5;
+    if (_ffButton != nil)
+        _ffButton.layer.cornerRadius = MIN(_ffButton.bounds.size.width, _ffButton.bounds.size.height) * 0.5;
 
     _gridView.frame = self.bounds;
     _menuButton.frame = CGRectMake(CGRectGetMaxX(safe) - 40.0 - 12.0, CGRectGetMinY(safe) + 12.0, 40.0, 40.0);
@@ -816,6 +875,8 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 
 - (NSArray<UIView *> *)gameplayControls {
     NSMutableArray<UIView *> *controls = [NSMutableArray arrayWithArray:_buttons];
+    if (_ffButton != nil)
+        [controls addObject:_ffButton];
     [controls addObjectsFromArray:@[_dpadUp, _dpadDown, _dpadLeft, _dpadRight]];
     return controls;
 }

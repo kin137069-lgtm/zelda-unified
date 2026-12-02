@@ -1,4 +1,5 @@
-# Zelda Unified — CMake superbuild (phase 1: launcher + A Link to the Past).
+# Zelda Unified — CMake superbuild (phase 1: launcher + A Link to the
+# Past; phase 5: + The Minish Cap).
 #
 # One Xcode app target, one engine static library per game, one UIKit
 # launcher. Later phases add their engines as further static-library
@@ -16,13 +17,16 @@
 #
 # The build is ROM-free: no game data is downloaded, generated or
 # embedded anywhere. zelda3_assets.dat is imported by the user at
-# runtime (see apps/launcher/GameImportViewController.m). The app also
-# accepts a bundled copy (GameRegistry.bundledDataFilePath): the merged
-# IPA is produced by placing zelda3_assets.dat in the built .app
-# bundle locally at packaging time — never in git, never in CI.
+# runtime (see apps/launcher/GameImportViewController.m). The Minish
+# Cap build fetches pre-generated, ROM-derived build inputs (offsets,
+# converted data, pointer map — no game bytes) from the private data
+# repo before configure; the app also accepts a bundled copy
+# (GameRegistry.bundledDataFilePath): the merged IPA is produced by
+# placing zelda3_assets.dat in the built .app bundle locally at
+# packaging time — never in git, never in CI.
 
 cmake_minimum_required(VERSION 3.28)
-project(ZeldaUnified C CXX OBJC OBJCXX)
+project(ZeldaUnified C CXX OBJC OBJCXX ASM)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
   message(FATAL_ERROR "This project builds for iOS only. Configure with -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos")
@@ -82,6 +86,169 @@ set_target_properties(zelda3 PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)
 add_dependencies(zelda3 sdl2_ep)
 target_link_libraries(zelda3 PRIVATE SDL2)
 
+# ------------------------------------------------- The Minish Cap
+# awkitsune/tmc_macos @ dbb54d1 (v1.2.1), unlicensed — private only.
+# The game runs on its own thread (port/src/apple/game.c); the
+# launcher feeds keys and copies frames through the shared Metal
+# view (see engines/tmc/host/tmc_host.h). Targets mirror awkitsune's
+# port/CMakeLists.txt (tmc_game / tmc_port / tmc_data), minus the
+# iOS shell, the macOS shell, the renderer and the GPU PPU — the
+# launcher is the shell here.
+set(TMC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/engines/tmc/tmc_macos)
+set(TMC_APPLE_DIR ${TMC_DIR}/port/src/apple)
+set(TMC_GAME_DEFINITIONS PLATFORM_NATIVE=1 PORT_HOSTED=1 PORT_LAYOUT_64=1 NON_MATCHING=1 USA ENGLISH REVISION=0)
+
+# Private data repo (kin137069-lgtm/zelda-unified-data), fetched by
+# the workflow into the build dir before configure: extraction
+# headers, the pre-generated --no-bake data dir + stamp, and the
+# pre-generated state_map.c. The build is ROM-free — no datagen or
+# statemap ever runs in CI. A missing fetch fails configure here,
+# with the reason, rather than halfway through the build.
+set(TMC_DATA_FETCH_DIR ${CMAKE_BINARY_DIR}/tmc-data)
+set(TMC_ASSETS_BUILD_DIR ${TMC_DATA_FETCH_DIR}/assets-build)
+if(NOT EXISTS ${TMC_ASSETS_BUILD_DIR}/assets/gfx_offsets.h)
+    message(FATAL_ERROR "Extracted TMC assets not found in ${TMC_ASSETS_BUILD_DIR}. The workflow fetches them from the private data repo (kin137069-lgtm/zelda-unified-data) before configure — check the fetch step and the GAME_DATA_TOKEN secret.")
+endif()
+set(TMC_DATA_DIR ${TMC_DATA_FETCH_DIR}/data)
+if(NOT EXISTS ${TMC_DATA_DIR}/mode.txt OR NOT EXISTS ${TMC_DATA_DIR}/sources.txt OR NOT EXISTS ${TMC_DATA_FETCH_DIR}/datagen.stamp)
+    message(FATAL_ERROR "Pre-generated TMC data not found in ${TMC_DATA_DIR}. The workflow fetches it from the private data repo (kin137069-lgtm/zelda-unified-data) before configure — check the fetch step and the GAME_DATA_TOKEN secret.")
+endif()
+file(STRINGS ${TMC_DATA_DIR}/mode.txt TMC_DATA_MODE)
+if(NOT TMC_DATA_MODE STREQUAL "rom")
+    message(FATAL_ERROR "Pre-generated TMC data is in mode '${TMC_DATA_MODE}', not 'rom' — the fetched data dir is not the --no-bake one.")
+endif()
+set(TMC_STATE_MAP ${TMC_DATA_FETCH_DIR}/state_map.c)
+if(NOT EXISTS ${TMC_STATE_MAP})
+    message(FATAL_ERROR "Pre-generated TMC state map not found at ${TMC_STATE_MAP}. The workflow fetches it from the private data repo (kin137069-lgtm/zelda-unified-data) before configure — check the fetch step and the GAME_DATA_TOKEN secret.")
+endif()
+file(STRINGS ${TMC_DATA_DIR}/sources.txt TMC_DATA_SOURCES)
+
+file(GLOB_RECURSE TMC_GAME_SOURCES CONFIGURE_DEPENDS ${TMC_DIR}/src/*.c)
+list(REMOVE_ITEM TMC_GAME_SOURCES ${TMC_DIR}/src/eeprom.c) # port's eeprom.c emulates it
+add_library(tmc_game STATIC ${TMC_GAME_SOURCES})
+target_include_directories(tmc_game PRIVATE
+  ${TMC_DIR}/include
+  ${TMC_ASSETS_BUILD_DIR}
+  ${TMC_DIR}/port/include
+)
+target_compile_definitions(tmc_game PRIVATE ${TMC_GAME_DEFINITIONS})
+target_compile_options(tmc_game PRIVATE
+  # Writable globals into the save state segment (port/include/port/state.h).
+  -include ${TMC_DIR}/port/include/port/state_segment.h
+  # The game relies on signed overflow and sign-bit shifts wrapping, as on the GBA.
+  -fwrapv
+  -fvisibility=hidden
+  # Decomp idioms that are fine on GBA but noisy here; revisit as code gets ported.
+  -Wno-missing-braces
+  -Wno-deprecated-non-prototype
+  -Wno-shift-negative-value
+  -Wno-unused-variable
+  -Wno-unused-but-set-variable
+  -Wno-pointer-sign
+  -Wno-macro-redefined
+  -Wno-extra-semi
+  # Keep the 64-bit hazards visible: these are the Phase 1 worklist.
+  -Wint-to-pointer-cast
+  -Wpointer-to-int-cast
+  -Wcast-function-type-mismatch
+)
+set_target_properties(tmc_game PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)
+
+# Game data: the GBA data objects converted to native assembly by
+# port/tools/datagen — pre-generated privately, fetched above. The
+# .s files carry absolute paths (rewritten by the workflow's fetch
+# step to the fetched location), and .incbin their .rodata.bin blobs.
+add_library(tmc_data STATIC ${TMC_DATA_SOURCES})
+set_target_properties(tmc_data PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)
+
+# The rooms the area renderer can load (port/src/arearender.c).
+# Generated at build time from the vendored decomp data by a
+# stdlib-only Python script — no ROM, no venv, no macOS-only tool.
+set(TMC_AREA_ROOMS ${CMAKE_BINARY_DIR}/tmc-area-rooms.c)
+add_custom_command(
+    OUTPUT ${TMC_AREA_ROOMS}
+    COMMAND python3 ${TMC_DIR}/port/scripts/area_rooms.py ${TMC_AREA_ROOMS}
+    DEPENDS ${TMC_DIR}/port/scripts/area_rooms.py ${TMC_DIR}/port/scripts/room_smoke_rooms.py
+        ${TMC_DIR}/data/map/room_headers.s ${TMC_DIR}/data/map/entity_headers.s
+        ${TMC_DIR}/data/map/map_headers.s ${TMC_DIR}/data/map/tileset_headers.s
+    COMMENT "Generating the TMC area renderer's room table"
+    VERBATIM
+)
+
+file(GLOB TMC_PORT_ASM_SOURCES CONFIGURE_DEPENDS ${TMC_DIR}/port/src/asm/*.c)
+# The m4a engine's assembly in C, the CGB channels, WAV output (port/src/sound).
+file(GLOB TMC_PORT_SOUND_SOURCES CONFIGURE_DEPENDS ${TMC_DIR}/port/src/sound/*.c)
+add_library(tmc_port STATIC
+    ${TMC_DIR}/port/src/hw.c
+    ${TMC_DIR}/port/src/bios.c
+    ${TMC_DIR}/port/src/interrupts.c
+    ${TMC_DIR}/port/src/data_glue.c
+    ${TMC_DIR}/port/src/eeprom.c
+    ${TMC_DIR}/port/src/trace.c
+    ${TMC_DIR}/port/src/view.c
+    ${TMC_DIR}/port/src/warp.c
+    ${TMC_DIR}/port/src/mapdump.c
+    ${TMC_DIR}/port/src/mapview.c
+    ${TMC_DIR}/port/src/mapoverview.c
+    ${TMC_DIR}/port/src/arearender.c
+    ${TMC_AREA_ROOMS}
+    ${TMC_DIR}/port/src/entitylistcheck.c
+    ${TMC_DIR}/port/src/ppu.c
+    ${TMC_DIR}/port/src/ppucapture.c
+    ${TMC_DIR}/port/src/performance.c
+    ${TMC_DIR}/port/src/frame.c
+    ${TMC_DIR}/port/src/hw_crc.c
+    ${TMC_DIR}/port/src/gfxdebug.c
+    ${TMC_DIR}/port/src/romdata.c
+    ${TMC_DIR}/port/src/state.c
+    ${TMC_DIR}/port/src/heap.c
+    ${TMC_STATE_MAP}
+    ${TMC_PORT_ASM_SOURCES}
+    ${TMC_PORT_SOUND_SOURCES}
+    # Apple layer, shared with awkitsune's iOS app: the game thread,
+    # RemoteIO audio, display-sync core, latency log. NOT the iOS
+    # shell (app.m, gameview.m, romimport.m, settingsview.m,
+    # touchcontrols.m, touchlayout.m, selftest.m, audiosession.m) and
+    # NOT the renderer (renderer.m, gpuppu.m) — the launcher's shared
+    # Metal view presents the CPU frame instead.
+    ${TMC_APPLE_DIR}/game.c
+    ${TMC_APPLE_DIR}/audio.c
+    ${TMC_APPLE_DIR}/displaysynccore.m
+    ${TMC_APPLE_DIR}/latency.c
+)
+# The port's game state (emulated hardware, EEPROM, sound engine)
+# goes into the save state segment with the game's; renderers, tools
+# and caches stay out.
+set(TMC_PORT_STATE_SOURCES
+    ${TMC_DIR}/port/src/hw.c
+    ${TMC_DIR}/port/src/bios.c
+    ${TMC_DIR}/port/src/interrupts.c
+    ${TMC_DIR}/port/src/data_glue.c
+    ${TMC_DIR}/port/src/eeprom.c
+    ${TMC_DIR}/port/src/heap.c
+    ${TMC_DIR}/port/src/sound/m4a_engine.c
+    ${TMC_DIR}/port/src/sound/m4a_mixer.c
+    ${TMC_DIR}/port/src/sound/psg.c
+    ${TMC_PORT_ASM_SOURCES}
+)
+set_source_files_properties(${TMC_PORT_STATE_SOURCES} PROPERTIES
+    COMPILE_OPTIONS "-include;${TMC_DIR}/port/include/port/state_segment.h")
+# displaysynccore.m keeps a block in a static (upstream's iOS target
+# builds it with ARC); the app target's ARC setting does not apply to
+# this library target.
+set_source_files_properties(${TMC_APPLE_DIR}/displaysynccore.m PROPERTIES
+    COMPILE_OPTIONS "-fobjc-arc")
+target_include_directories(tmc_port PRIVATE
+    ${TMC_DIR}/include
+    ${TMC_ASSETS_BUILD_DIR}
+    ${TMC_DATA_DIR}
+    ${TMC_DIR}/port/include
+    ${TMC_APPLE_DIR}
+)
+target_compile_definitions(tmc_port PRIVATE ${TMC_GAME_DEFINITIONS})
+target_compile_options(tmc_port PRIVATE -fvisibility=hidden)
+set_target_properties(tmc_port PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)
+
 # ---------------------------------------------------------------- launcher
 add_executable(ZeldaUnified MACOSX_BUNDLE
   apps/launcher/main.m
@@ -90,6 +257,7 @@ add_executable(ZeldaUnified MACOSX_BUNDLE
   apps/launcher/GameImportViewController.m
   apps/launcher/EngineHostViewController.m
   apps/launcher/GameRegistry.m
+  engines/tmc/host/tmc_host.m
   shared/controls/ZELDAPadLook.m
   shared/controls/ZELDAButtonIcon.m
   shared/controls/ZELDAPadOverlay.mm
@@ -103,11 +271,19 @@ set_source_files_properties(engines/alttp/zelda3.ini PROPERTIES MACOSX_PACKAGE_L
 target_sources(ZeldaUnified PRIVATE engines/alttp/zelda3.ini)
 target_include_directories(ZeldaUnified PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/engines/alttp/host
+  ${CMAKE_CURRENT_SOURCE_DIR}/engines/tmc/host
+  ${CMAKE_CURRENT_SOURCE_DIR}/engines/tmc/tmc_macos/port/src/apple
+  ${CMAKE_CURRENT_SOURCE_DIR}/engines/tmc/tmc_macos/port/include
   ${CMAKE_CURRENT_SOURCE_DIR}/shared/controls
   ${CMAKE_CURRENT_SOURCE_DIR}/apps/launcher
 )
 target_link_libraries(ZeldaUnified PRIVATE
   zelda3
+  tmc_port
+  # Every object of the TMC game and its data, referenced or not
+  # (the data's sections are found by name, not by symbol).
+  "-Wl,-force_load,$<TARGET_FILE:tmc_game>"
+  "-Wl,-force_load,$<TARGET_FILE:tmc_data>"
   SDL2
   "-framework UIKit"
   "-framework Foundation"

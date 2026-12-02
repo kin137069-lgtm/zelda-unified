@@ -2,8 +2,23 @@
 
 #import "GameImportViewController.h"
 #import "EngineHostViewController.h"
+#import "tmc_host.h"
 #import "zelda_alttp_host.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+
+// Progress from the C extractor (extracting thread) to the UI: the
+// context is a block, invoked on the main thread. The block is kept
+// alive by the dispatch block that runs the extraction, so the
+// unretained bridge here is safe — the trampoline only runs inside
+// tmc_extract, which runs inside that dispatch block.
+typedef void (^TMCImportProgressBlock)(NSString *stage, double fraction);
+static void TMCImportProgressTrampoline(void *context, const char *stage, double fraction) {
+    TMCImportProgressBlock block = (__bridge TMCImportProgressBlock)context;
+    NSString *stageString = stage != NULL ? @(stage) : @"";
+    dispatch_async(dispatch_get_main_queue(), ^{
+        block(stageString, fraction);
+    });
+}
 
 @interface GameImportViewController () <UIDocumentPickerDelegate>
 @property(nonatomic, strong) ZELDAGame *game;
@@ -41,17 +56,7 @@
     [scroll addSubview:needLabel];
     y += 76.0;
 
-    UILabel *howLabel = [self labelWithText:
-        @"How to get this file (once, on your PC):\n"
-         "1. Install Python, then run: pip install Pillow PyYAML\n"
-         "2. Get the zelda3 source (snesrev/zelda3) and put your USA "
-         "A Link to the Past ROM next to it as zelda3.sfc\n"
-         "3. Run: python assets\\restool.py --extract-from-rom\n"
-         "4. That writes zelda3_assets.dat (about 0.7 MB). Send it to "
-         "this phone (Files, AirDrop or Drive) and choose it below.\n\n"
-         "The ROM itself cannot be imported — only the generated "
-         "zelda3_assets.dat. Nothing is uploaded anywhere; the file "
-         "stays in this app's folder on your phone."
+    UILabel *howLabel = [self labelWithText:[self howText]
                             font:[UIFont systemFontOfSize:15.0]];
     howLabel.frame = CGRectMake(pad, y, w, 260.0);
     [scroll addSubview:howLabel];
@@ -102,6 +107,33 @@
     return UIInterfaceOrientationMaskLandscape;
 }
 
+// How to get this game's file: per game, since ALTTP needs a
+// generated .dat and Minish Cap takes the ROM itself.
+- (NSString *)howText {
+    if ([self.game.gameId isEqualToString:@"tmc"]) {
+        return @"How to get this file (once, on your PC):\n"
+               "1. Dump your own The Minish Cap (USA) Game Boy Advance "
+               "cartridge — the .gba file, 16,777,216 bytes.\n"
+               "2. Send it to this phone (Files, AirDrop or Drive) and "
+               "choose it below.\n\n"
+               "The file is checked against the USA release (SHA-1 "
+               "b4bd50e4…) and the game data is then extracted on this "
+               "phone into gamedata.bin (about 13 MB). The ROM itself "
+               "stays in this app's folder, so the data can be "
+               "re-extracted if needed. Nothing is uploaded anywhere.";
+    }
+    return @"How to get this file (once, on your PC):\n"
+           "1. Install Python, then run: pip install Pillow PyYAML\n"
+           "2. Get the zelda3 source (snesrev/zelda3) and put your USA "
+           "A Link to the Past ROM next to it as zelda3.sfc\n"
+           "3. Run: python assets\\restool.py --extract-from-rom\n"
+           "4. That writes zelda3_assets.dat (about 0.7 MB). Send it to "
+           "this phone (Files, AirDrop or Drive) and choose it below.\n\n"
+           "The ROM itself cannot be imported — only the generated "
+           "zelda3_assets.dat. Nothing is uploaded anywhere; the file "
+           "stays in this app's folder on your phone.";
+}
+
 - (UILabel *)labelWithText:(NSString *)text font:(UIFont *)font {
     UILabel *label = [[UILabel alloc] initWithFrame:CGRectZero];
     label.text = text;
@@ -127,8 +159,11 @@
         _statusLabel.text = @"✓ Game file ready — tap Play.";
         _statusLabel.textColor = [UIColor systemGreenColor];
     } else if ([self.game dataFilePath] != nil) {
-        _statusLabel.text = @"The file in place is not a valid zelda3_assets.dat — choose the right one.";
         _statusLabel.textColor = [UIColor systemRedColor];
+        if ([self.game.gameId isEqualToString:@"tmc"])
+            _statusLabel.text = @"The ROM is in place but the game data is not extracted yet — choose the file again to extract it.";
+        else
+            _statusLabel.text = @"The file in place is not a valid zelda3_assets.dat — choose the right one.";
     } else {
         _statusLabel.text = @"No game file imported yet.";
         _statusLabel.textColor = UIColor.secondaryLabelColor;
@@ -156,12 +191,18 @@
     NSString *dest = [dir stringByAppendingPathComponent:self.game.dataFileName];
     // Validate before replacing: a bad file must never clobber a good one.
     BOOL valid = NO;
+    char tmcErr[512] = {0};
     if ([self.game.gameId isEqualToString:@"alttp"])
         valid = zelda_alttp_validate_assets(url.path.UTF8String);
+    else if ([self.game.gameId isEqualToString:@"tmc"])
+        valid = tmc_validate_rom(url.path.UTF8String, tmcErr, sizeof(tmcErr));
     if (!valid) {
         if (access)
             [url stopAccessingSecurityScopedResource];
-        [self showError:@"That file is not a valid zelda3_assets.dat. It must be generated from the USA A Link to the Past (SNES) ROM — see the steps above."];
+        if ([self.game.gameId isEqualToString:@"tmc"])
+            [self showError:@(tmcErr)];
+        else
+            [self showError:@"That file is not a valid zelda3_assets.dat. It must be generated from the USA A Link to the Past (SNES) ROM — see the steps above."];
         return;
     }
     [fm removeItemAtPath:dest error:nil];
@@ -173,6 +214,37 @@
     }
     if (access)
         [url stopAccessingSecurityScopedResource];
+    if ([self.game.gameId isEqualToString:@"tmc"]) {
+        // Extract the game data from the ROM into the cache now, on a
+        // background queue, with the staged progress on the status
+        // label. Play stays disabled until the cache is there (the
+        // registry's status requires it).
+        NSString *cache = [dir stringByAppendingPathComponent:@"gamedata.bin"];
+        _statusLabel.text = @"Extracting game data…";
+        _statusLabel.textColor = UIColor.secondaryLabelColor;
+        __weak typeof(self) weakSelf = self;
+        TMCImportProgressBlock progressBlock = ^(NSString *stage, double fraction) {
+            GameImportViewController *strongSelf = weakSelf;
+            if (strongSelf == nil)
+                return;
+            strongSelf.statusLabel.text = [NSString stringWithFormat:@"%@ — %.0f%%", stage, fraction * 100.0];
+        };
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            char extractErr[1024] = {0};
+            BOOL ok = tmc_extract(dest.UTF8String, cache.UTF8String,
+                                  TMCImportProgressTrampoline, (__bridge void *)progressBlock,
+                                  extractErr, sizeof(extractErr));
+            dispatch_async(dispatch_get_main_queue(), ^{
+                GameImportViewController *strongSelf = weakSelf;
+                if (strongSelf == nil)
+                    return;
+                if (!ok)
+                    [strongSelf showError:@(extractErr) title:@"Extraction failed"];
+                [strongSelf refreshStatus];
+            });
+        });
+        return;
+    }
     [self refreshStatus];
 }
 
@@ -190,11 +262,23 @@
     NSString *path = [self.game importedDataFilePath];
     if (path != nil)
         [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+    if ([self.game.gameId isEqualToString:@"tmc"]) {
+        // The extracted cache goes with the ROM (it is re-extracted
+        // on the next import). The save (Documents/tmc.sav) is the
+        // player's progress and stays: re-importing the same ROM
+        // picks it up again.
+        NSString *cache = [[self.game dataDirectory] stringByAppendingPathComponent:@"gamedata.bin"];
+        [[NSFileManager defaultManager] removeItemAtPath:cache error:nil];
+    }
     [self refreshStatus];
 }
 
 - (void)showError:(NSString *)message {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Invalid file"
+    [self showError:message title:@"Invalid file"];
+}
+
+- (void)showError:(NSString *)message title:(NSString *)title {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
                                                                    message:message
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];

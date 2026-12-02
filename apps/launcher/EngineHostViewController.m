@@ -8,6 +8,7 @@
 #import "EngineHostViewController.h"
 #import "ZELDAPadOverlay.h"
 #import "ZELDAButtonIcon.h"
+#import "tmc_host.h"
 #import "zelda_alttp_host.h"
 #import <AVFoundation/AVFoundation.h>
 #import <Metal/Metal.h>
@@ -61,6 +62,13 @@ static NSString *const kMetalShaderSource =
     NSString *_fatalError;
     BOOL _engineStarted;
     BOOL _engineParked;
+    // Minish Cap (thread-owned engine, not host-stepped): the frame
+    // geometry is the GBA's 240x160, and _tmcSequence tracks the
+    // newest published frame across ticks.
+    BOOL _isTMC;
+    int _frameWidth;
+    int _frameHeight;
+    uint64_t _tmcSequence;
     // Sound: AVAudioEngine drives the engine's SPC audio
     // (zelda_alttp_render_audio) from a source node. The audio-only SDL
     // path played silent on device (its device starts paused and only
@@ -72,6 +80,10 @@ static NSString *const kMetalShaderSource =
 - (instancetype)initWithGame:(ZELDAGame *)game {
     if ((self = [super init])) {
         _game = game;
+        _isTMC = [game.gameId isEqualToString:@"tmc"];
+        _frameWidth = _isTMC ? TMC_FRAME_WIDTH : ZELDA_ALTTP_FRAME_WIDTH;
+        _frameHeight = _isTMC ? TMC_FRAME_HEIGHT : ZELDA_ALTTP_FRAME_HEIGHT;
+        _tmcSequence = 0;
     }
     return self;
 }
@@ -120,8 +132,8 @@ static NSString *const kMetalShaderSource =
     _commandQueue = [_device newCommandQueue];
 
     MTLTextureDescriptor *texDesc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
-                                                                                         width:ZELDA_ALTTP_FRAME_WIDTH
-                                                                                        height:ZELDA_ALTTP_FRAME_HEIGHT
+                                                                                         width:_frameWidth
+                                                                                        height:_frameHeight
                                                                                      mipmapped:NO];
     texDesc.usage = MTLTextureUsageShaderRead;
     _gameTexture = [_device newTextureWithDescriptor:texDesc];
@@ -136,10 +148,8 @@ static NSString *const kMetalShaderSource =
     samplerDesc.tAddressMode = MTLSamplerAddressModeClampToEdge;
     _sampler = [_device newSamplerStateWithDescriptor:samplerDesc];
 
-    _framebuffer = malloc(ZELDA_ALTTP_FRAME_WIDTH * ZELDA_ALTTP_FRAME_HEIGHT *
-                          ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
-    memset(_framebuffer, 0, ZELDA_ALTTP_FRAME_WIDTH * ZELDA_ALTTP_FRAME_HEIGHT *
-                            ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
+    _framebuffer = malloc(_frameWidth * _frameHeight * TMC_FRAME_BYTES_PER_PIXEL);
+    memset(_framebuffer, 0, _frameWidth * _frameHeight * TMC_FRAME_BYTES_PER_PIXEL);
 
     _overlay = [[ZELDAPadOverlay alloc] initWithGameId:self.game.gameId
                                              buttonSet:self.game.buttonSet];
@@ -196,13 +206,13 @@ static NSString *const kMetalShaderSource =
     [self updateVertexBuffer];
 }
 
-// Aspect-fit the 4:3 frame into the view: pillarbox or letterbox with
+// Aspect-fit the frame into the view: pillarbox or letterbox with
 // black bars. Positions are NDC (y up); UV (0,0) is the top-left pixel.
 - (void)updateVertexBuffer {
     if (_posBuffer == nil || _uvBuffer == nil)
         return;
     CGFloat viewAspect = self.view.bounds.size.width / MAX(1.0, self.view.bounds.size.height);
-    CGFloat gameAspect = (CGFloat)ZELDA_ALTTP_FRAME_WIDTH / (CGFloat)ZELDA_ALTTP_FRAME_HEIGHT;
+    CGFloat gameAspect = (CGFloat)_frameWidth / (CGFloat)_frameHeight;
     float sx = 1.0f, sy = 1.0f;
     if (viewAspect > gameAspect)
         sx = (float)(gameAspect / viewAspect);
@@ -222,7 +232,29 @@ static NSString *const kMetalShaderSource =
 
 // ---------------------------------------------------------------- engine
 
+// SDL's iOS audio driver cannot open a device until the app has an
+// active audio session; UIKit never activates one for us, and on a
+// real device the open fails ("Could not open audio."). Set the
+// session up first — game playback, activated on the main thread.
+// Both engines need this: ALTTP's AVAudioEngine source node and
+// TMC's RemoteIO unit both go through the same session.
+- (void)activateAudioSession {
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    NSError *sessionError = nil;
+    [session setCategory:AVAudioSessionCategoryPlayback error:&sessionError];
+    if (sessionError != nil)
+        NSLog(@"ZeldaUnified: could not set audio category: %@", sessionError);
+    sessionError = nil;
+    [session setActive:YES error:&sessionError];
+    if (sessionError != nil)
+        NSLog(@"ZeldaUnified: could not activate audio session: %@", sessionError);
+}
+
 - (void)startEngine {
+    if (_isTMC) {
+        [self startTMCEngine];
+        return;
+    }
     NSFileManager *fm = [NSFileManager defaultManager];
     NSString *dataDir = [self.game dataDirectory];
     NSError *error = nil;
@@ -248,19 +280,7 @@ static NSString *const kMetalShaderSource =
             [fm copyItemAtPath:bundled toPath:iniPath error:nil];
     }
     char errbuf[256] = {0};
-    // SDL's iOS audio driver cannot open a device until the app has an
-    // active audio session; UIKit never activates one for us, and on a
-    // real device the open fails ("Could not open audio."). Set the
-    // session up first — game playback, activated on the main thread.
-    AVAudioSession *session = [AVAudioSession sharedInstance];
-    NSError *sessionError = nil;
-    [session setCategory:AVAudioSessionCategoryPlayback error:&sessionError];
-    if (sessionError != nil)
-        NSLog(@"ZeldaUnified: could not set audio category: %@", sessionError);
-    sessionError = nil;
-    [session setActive:YES error:&sessionError];
-    if (sessionError != nil)
-        NSLog(@"ZeldaUnified: could not activate audio session: %@", sessionError);
+    [self activateAudioSession];
     if (zelda_alttp_start(dataDir.UTF8String, errbuf, sizeof(errbuf)) != 0) {
         [self showFatalError:[NSString stringWithFormat:@"Could not start the game: %s", errbuf]];
         return;
@@ -268,6 +288,38 @@ static NSString *const kMetalShaderSource =
     _engineStarted = YES;
     _engineParked = NO;
     [self startAudioEngine];
+    [self startDisplayLink];
+}
+
+// Minish Cap: the engine owns its thread (see tmc_host.h), so start
+// is: save path + cache load (re-extracting from the stored ROM if
+// the cache is missing) + its own RemoteIO audio + the game thread.
+// No AVAudioEngine, no per-frame step — the display link only feeds
+// keys, copies frames and ticks display sync (see tickTMC:).
+- (void)startTMCEngine {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *dataDir = [self.game dataDirectory];
+    NSError *error = nil;
+    [fm createDirectoryAtPath:dataDir withIntermediateDirectories:YES attributes:nil error:&error];
+    NSString *romPath = [self.game dataFilePath];
+    if (romPath == nil) {
+        [self showFatalError:@"No game file imported yet."];
+        return;
+    }
+    NSString *cachePath = [dataDir stringByAppendingPathComponent:@"gamedata.bin"];
+    // The EEPROM save lives at Documents/tmc.sav (the 8 KB image,
+    // written through by the port on every block write).
+    NSArray<NSString *> *docPaths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
+    NSString *savePath = [docPaths[0] stringByAppendingPathComponent:@"tmc.sav"];
+    char errbuf[1024] = {0};
+    [self activateAudioSession];
+    if (tmc_start(romPath.UTF8String, savePath.UTF8String, cachePath.UTF8String,
+                  errbuf, sizeof(errbuf)) != 0) {
+        [self showFatalError:[NSString stringWithFormat:@"Could not start the game: %s", errbuf]];
+        return;
+    }
+    _engineStarted = YES;
+    _engineParked = NO;
     [self startDisplayLink];
 }
 
@@ -351,6 +403,15 @@ static NSString *const kMetalShaderSource =
 }
 
 - (void)resumeEngine {
+    if (_isTMC) {
+        // A parked TMC engine resumes in place (paused, exact spot) —
+        // no reset. The game thread is still resident; unpause it and
+        // restart its audio.
+        tmc_resume();
+        _engineParked = NO;
+        [self startDisplayLink];
+        return;
+    }
     // A parked engine is still resident (no upstream teardown); relaunch
     // is a reset to the title screen, SRAM kept.
     zelda_alttp_reset();
@@ -363,6 +424,18 @@ static NSString *const kMetalShaderSource =
 - (void)parkEngine {
     if (_engineParked)
         return;
+    if (_isTMC) {
+        // Park, never stop: FrontendStopGame is one-way (the thread
+        // parks forever, no restart in-process). tmc_park pauses the
+        // thread at a loop boundary and stops its audio; the game
+        // keeps its exact place for the next launch.
+        [self stopDisplayLink];
+        [_overlay clearTouchInput];
+        if (_engineStarted)
+            tmc_park();
+        _engineParked = YES;
+        return;
+    }
     [self stopDisplayLink];
     [self pauseAudioEngine];
     [_overlay clearTouchInput];
@@ -386,6 +459,10 @@ static NSString *const kMetalShaderSource =
 - (void)tick:(CADisplayLink *)link {
     if (_engineParked || !_engineStarted)
         return;
+    if (_isTMC) {
+        [self tickTMC:link];
+        return;
+    }
     zelda_alttp_step((int)_overlay.inputMask, _framebuffer,
                      ZELDA_ALTTP_FRAME_WIDTH * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
     [_gameTexture replaceRegion:MTLRegionMake2D(0, 0, ZELDA_ALTTP_FRAME_WIDTH, ZELDA_ALTTP_FRAME_HEIGHT)
@@ -400,6 +477,25 @@ static NSString *const kMetalShaderSource =
     if (item != _currentItem) {
         _currentItem = item;
         [_overlay setItemIcon:ZELDAButtonIconForALTTPItem(item)];
+    }
+}
+
+// Minish Cap tick: the game thread paces itself (display sync, fed
+// by this link's targetTimestamp), so the link only feeds the held
+// keys + fast-forward and presents the newest published frame. No
+// fresh frame yet (starting up, or paused) means nothing to draw —
+// the layer keeps showing the last presented drawable.
+- (void)tickTMC:(CADisplayLink *)link {
+    tmc_display_sync_tick(link.targetTimestamp);
+    tmc_set_keys(_overlay.inputMask);
+    tmc_set_fast_forward(_overlay.fastForwardHeld);
+    bool cut = false;
+    if (tmc_copy_frame((uint32_t *)_framebuffer, &_tmcSequence, &cut)) {
+        [_gameTexture replaceRegion:MTLRegionMake2D(0, 0, _frameWidth, _frameHeight)
+                        mipmapLevel:0
+                          withBytes:_framebuffer
+                        bytesPerRow:_frameWidth * TMC_FRAME_BYTES_PER_PIXEL];
+        [self renderFrame];
     }
 }
 
@@ -430,6 +526,13 @@ static NSString *const kMetalShaderSource =
 - (void)applicationWillResignActive {
     if (!_engineStarted || _engineParked)
         return;
+    if (_isTMC) {
+        [self stopDisplayLink];
+        [_overlay clearTouchInput];
+        tmc_set_paused(true);
+        tmc_audio_set_running(false);
+        return;
+    }
     [self stopDisplayLink];
     [self pauseAudioEngine];
     [_overlay clearTouchInput];
@@ -439,14 +542,27 @@ static NSString *const kMetalShaderSource =
 - (void)applicationDidBecomeActive {
     if (!_engineStarted || _engineParked)
         return;
+    if (_isTMC) {
+        tmc_set_paused(false);
+        tmc_audio_set_running(true);
+        [self startDisplayLink];
+        return;
+    }
     zelda_alttp_set_paused(false);
     [self resumeAudioEngine];
     [self startDisplayLink];
 }
 
 - (void)applicationDidEnterBackground {
-    if (_engineStarted)
-        zelda_alttp_save_sram();
+    if (!_engineStarted)
+        return;
+    if (_isTMC) {
+        // No-op by design: the port's EEPROM writes through to
+        // Documents/tmc.sav on every block write (see tmc_save).
+        tmc_save();
+        return;
+    }
+    zelda_alttp_save_sram();
 }
 
 // ---------------------------------------------------------------- menu
@@ -467,6 +583,20 @@ static NSString *const kMetalShaderSource =
                                                 [strongSelf->_overlay setMenuOpen:NO];
                                                 [strongSelf->_overlay setEditing:YES];
                                             }]];
+    if (_isTMC) {
+        // Back to the title screen through the game's own soft reset
+        // (A+B+Select+Start), keeping the EEPROM save. The parked
+        // engine resumes in place otherwise, so this is the only way
+        // back to the title without relaunching the app.
+        [sheet addAction:[UIAlertAction actionWithTitle:@"Reset to Title Screen"
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction *action) {
+                                                    EngineHostViewController *strongSelf = weakSelf;
+                                                    if (!strongSelf) return;
+                                                    [strongSelf->_overlay setMenuOpen:NO];
+                                                    tmc_request_reset();
+                                                }]];
+    }
     [sheet addAction:[UIAlertAction actionWithTitle:@"Quit to Library"
                                               style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction *action) {

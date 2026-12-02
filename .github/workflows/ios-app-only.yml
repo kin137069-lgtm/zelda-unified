@@ -1,7 +1,10 @@
 # Build only the iOS app (no game data, unsigned) on GitHub's Mac.
 # The IPA is app-only: the user imports their own game file at runtime
 # (Files / document picker). No ROM, no zelda3_assets.dat and no other
-# game data is ever in the repo, in CI, or in the artifact.
+# game data is ever in the repo, in CI, or in the artifact. The Minish
+# Cap build fetches pre-generated, ROM-derived build inputs (offsets,
+# converted data, pointer map — no game bytes) from the private data
+# repo before configure; the workflow never sees the ROM.
 name: iOS app only
 
 on:
@@ -37,6 +40,60 @@ jobs:
           set -e
           command -v cmake >/dev/null || brew install cmake
           cmake --version
+      - name: Check the TMC data secret
+        env:
+          GAME_DATA_TOKEN: ${{ secrets.GAME_DATA_TOKEN }}
+        run: |
+          set -e
+          if [ -z "$GAME_DATA_TOKEN" ]; then
+            echo "ERROR: GAME_DATA_TOKEN is not set on this repo." >&2
+            echo "The Minish Cap build needs the private data repo (kin137069-lgtm/zelda-unified-data)." >&2
+            echo "Add it as a repository secret (a fine-grained PAT with read access to that repo), the same way it was done for lm-ios." >&2
+            exit 1
+          fi
+          echo "OK: GAME_DATA_TOKEN is set"
+      - name: Fetch the private TMC data repo
+        uses: actions/checkout@v7
+        with:
+          repository: kin137069-lgtm/zelda-unified-data
+          token: ${{ secrets.GAME_DATA_TOKEN }}
+          path: tmc-data-src
+      - name: Place the TMC private data for configure
+        run: |
+          set -e
+          # The data repo holds ROM-derived build inputs only (no ROM,
+          # no game data): extraction headers, the pre-generated
+          # --no-bake data dir + stamp, and the pre-generated
+          # state_map.c. It is copied into the build dir (never the
+          # source tree) and never lands in the IPA.
+          rm -rf build/ios/tmc-data
+          mkdir -p build/ios/tmc-data
+          cp -R tmc-data-src/tmc/assets-build build/ios/tmc-data/
+          cp -R tmc-data-src/tmc/data build/ios/tmc-data/
+          cp tmc-data-src/tmc/state_map.c tmc-data-src/tmc/datagen.stamp build/ios/tmc-data/
+          # The generated files carry the absolute path they were
+          # generated at (generation-prefix.txt) in sources.txt and
+          # in .incbin directives; rewrite it to the fetched
+          # location, or the data sources point nowhere. Only text
+          # files carry the prefix (verified: no .rodata.bin does).
+          PREFIX=$(cat tmc-data-src/tmc/generation-prefix.txt)
+          NEW_PREFIX="$PWD/build/ios/tmc-data/data"
+          PREFIX_FILES=$(grep -rlF -- "$PREFIX" build/ios/tmc-data/data || true)
+          if [ -n "$PREFIX_FILES" ]; then
+            echo "$PREFIX_FILES" | xargs sed -i '' "s|$PREFIX|$NEW_PREFIX|g"
+          fi
+          # Fresh stamp, newer than the vendored inputs, so datagen
+          # never re-runs in CI (the build never runs it at all).
+          touch build/ios/tmc-data/datagen.stamp
+          # Sanity: every source the data dir lists must exist now.
+          while IFS= read -r src; do
+            if [ ! -e "$src" ]; then echo "ERROR: TMC data source missing after fetch: $src" >&2; exit 1; fi
+          done < build/ios/tmc-data/data/sources.txt
+          test "$(cat build/ios/tmc-data/data/mode.txt)" = "rom"
+          test -e build/ios/tmc-data/assets-build/assets/gfx_offsets.h
+          test -e build/ios/tmc-data/state_map.c
+          echo "OK: TMC private data placed ($(du -sh build/ios/tmc-data | cut -f1))"
+          rm -rf tmc-data-src
       - name: Configure (iOS, Xcode generator)
         run: |
           set -e
@@ -120,6 +177,14 @@ jobs:
             exit 1
           }
           echo "OK: ALTTP engine entry points present"
+          # The Minish Cap host must be linked in too (its entry
+          # points live in the app target, not in a hidden-visibility
+          # library, so they show up as globals).
+          nm -arch arm64 -gU "$BIN" | grep -E "_tmc_(start|validate_rom|set_keys|copy_frame)" || {
+            echo "ERROR: Minish Cap host entry points missing from the binary" >&2
+            exit 1
+          }
+          echo "OK: Minish Cap host entry points present"
           # No personal identifiers in the binary.
           if strings "$BIN" | grep -qiE "hamza|benelfahim|kin137069|apple.com.*team|TeamIdentifier"; then
             echo "ERROR: personal identifiers in the binary" >&2
