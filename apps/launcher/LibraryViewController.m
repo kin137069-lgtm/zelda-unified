@@ -10,6 +10,7 @@ static NSString *const kCellReuseId = @"ZELDAGameCell";
 @interface ZELDAGameCell : UICollectionViewCell
 @property(nonatomic, strong) UIView *tileView;
 @property(nonatomic, strong) UILabel *tileTitleLabel;
+@property(nonatomic, strong) UIImageView *iconView;
 @property(nonatomic, strong) UILabel *nameLabel;
 @property(nonatomic, strong) UILabel *systemLabel;
 @property(nonatomic, strong) UILabel *statusLabel;
@@ -36,6 +37,15 @@ static NSString *const kCellReuseId = @"ZELDAGameCell";
         _tileTitleLabel.textAlignment = NSTextAlignmentCenter;
         [_tileView addSubview:_tileTitleLabel];
 
+        // The per-game icon, when the merged IPA carries one: the
+        // packaging step injects game-icon-<gameId>.png into the app
+        // bundle (never in git or CI — the files are game artwork).
+        // No icon in the bundle means the code-drawn tile below.
+        _iconView = [[UIImageView alloc] initWithFrame:CGRectZero];
+        _iconView.contentMode = UIViewContentModeScaleAspectFit;
+        _iconView.hidden = YES;
+        [_tileView addSubview:_iconView];
+
         _nameLabel = [[UILabel alloc] initWithFrame:CGRectZero];
         _nameLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
         _nameLabel.numberOfLines = 2;
@@ -59,6 +69,12 @@ static NSString *const kCellReuseId = @"ZELDAGameCell";
     CGFloat w = self.contentView.bounds.size.width;
     _tileView.frame = CGRectMake(pad, pad, w - pad * 2, 110.0);
     _tileTitleLabel.frame = CGRectInset(_tileView.bounds, 8.0, 8.0);
+    // The icon sits as a centred square inside the tile, the tile's
+    // colour showing around it.
+    CGFloat iconSide = 110.0 - 16.0;
+    _iconView.frame = CGRectMake((_tileView.bounds.size.width - iconSide) * 0.5,
+                                 (_tileView.bounds.size.height - iconSide) * 0.5,
+                                 iconSide, iconSide);
     CGFloat y = pad + 110.0 + 10.0;
     _nameLabel.frame = CGRectMake(pad, y, w - pad * 2, 40.0);
     y += 44.0;
@@ -70,6 +86,14 @@ static NSString *const kCellReuseId = @"ZELDAGameCell";
 - (void)configureWithGame:(ZELDAGame *)game {
     _tileView.backgroundColor = game.systemColor;
     _tileTitleLabel.text = game.title;
+    // A bundled per-game icon replaces the title text inside the tile;
+    // without one the tile falls back to the title text as before.
+    NSString *iconPath = [[NSBundle mainBundle]
+        pathForResource:[@"game-icon-" stringByAppendingString:game.gameId] ofType:@"png"];
+    UIImage *icon = iconPath != nil ? [UIImage imageWithContentsOfFile:iconPath] : nil;
+    _iconView.image = icon;
+    _iconView.hidden = icon == nil;
+    _tileTitleLabel.hidden = icon != nil;
     _nameLabel.text = game.title;
     _systemLabel.text = game.system;
     _statusLabel.text = game.statusText;

@@ -114,6 +114,13 @@
                                  dataFileName:@"minishcap.gba"
                           dataFileDescription:@"The Minish Cap (USA) (.gba)"
                               engineAvailable:NO],
+            [[ZELDAGame alloc] initWithGameId:@"earthbound"
+                                        title:@"EarthBound"
+                                       system:@"SNES"
+                                  systemColor:[UIColor colorWithRed:0.60 green:0.15 blue:0.20 alpha:1.0]
+                                 dataFileName:@"earthbound.sfc"
+                          dataFileDescription:@"EarthBound (USA) (.sfc)"
+                              engineAvailable:NO],
         ];
     });
     return games;
