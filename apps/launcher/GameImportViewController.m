@@ -3,6 +3,7 @@
 #import "GameImportViewController.h"
 #import "EngineHostViewController.h"
 #import "zelda_alttp_host.h"
+#import "zelda1_host.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 @interface GameImportViewController () <UIDocumentPickerDelegate>
@@ -41,8 +42,21 @@
     [scroll addSubview:needLabel];
     y += 76.0;
 
-    UILabel *howLabel = [self labelWithText:
-        @"How to get this file (once, on your PC):\n"
+    // The "how to get this file" text is per game: ALTTP needs a
+    // generated .dat, Zelda 1 takes the ROM itself (hash-checked).
+    NSString *howText;
+    CGFloat howHeight;
+    if ([self.game.gameId isEqualToString:@"zelda1"]) {
+        howText = @"How to get this file:\n"
+                  "Send your own The Legend of Zelda (USA) .nes file to this phone "
+                  "(Files, AirDrop or Drive) and choose it below.\n\n"
+                  "The app checks the file before accepting it: it must "
+                  "be the USA PRG0 dump (PRG CRC 3fe272fb). The Rev A / PRG1 "
+                  "version is rejected. Nothing is uploaded anywhere; the file "
+                  "stays in this app's folder on your phone.";
+        howHeight = 180.0;
+    } else {
+        howText = @"How to get this file (once, on your PC):\n"
          "1. Install Python, then run: pip install Pillow PyYAML\n"
          "2. Get the zelda3 source (snesrev/zelda3) and put your USA "
          "A Link to the Past ROM next to it as zelda3.sfc\n"
@@ -51,11 +65,14 @@
          "this phone (Files, AirDrop or Drive) and choose it below.\n\n"
          "The ROM itself cannot be imported — only the generated "
          "zelda3_assets.dat. Nothing is uploaded anywhere; the file "
-         "stays in this app's folder on your phone."
+         "stays in this app's folder on your phone.";
+        howHeight = 260.0;
+    }
+    UILabel *howLabel = [self labelWithText:howText
                             font:[UIFont systemFontOfSize:15.0]];
-    howLabel.frame = CGRectMake(pad, y, w, 260.0);
+    howLabel.frame = CGRectMake(pad, y, w, howHeight);
     [scroll addSubview:howLabel];
-    y += 276.0;
+    y += howHeight + 16.0;
 
     UIButton *choose = [UIButton buttonWithType:UIButtonTypeSystem];
     [choose setTitle:@"Choose File…" forState:UIControlStateNormal];
@@ -127,7 +144,10 @@
         _statusLabel.text = @"✓ Game file ready — tap Play.";
         _statusLabel.textColor = [UIColor systemGreenColor];
     } else if ([self.game dataFilePath] != nil) {
-        _statusLabel.text = @"The file in place is not a valid zelda3_assets.dat — choose the right one.";
+        if ([self.game.gameId isEqualToString:@"zelda1"])
+            _statusLabel.text = @"The file in place is not the Zelda 1 (USA) PRG0 ROM (PRG CRC 3fe272fb) — choose the right one.";
+        else
+            _statusLabel.text = @"The file in place is not a valid zelda3_assets.dat — choose the right one.";
         _statusLabel.textColor = [UIColor systemRedColor];
     } else {
         _statusLabel.text = @"No game file imported yet.";
@@ -156,12 +176,18 @@
     NSString *dest = [dir stringByAppendingPathComponent:self.game.dataFileName];
     // Validate before replacing: a bad file must never clobber a good one.
     BOOL valid = NO;
-    if ([self.game.gameId isEqualToString:@"alttp"])
+    NSString *invalidMessage = nil;
+    if ([self.game.gameId isEqualToString:@"alttp"]) {
         valid = zelda_alttp_validate_assets(url.path.UTF8String);
+        invalidMessage = @"That file is not a valid zelda3_assets.dat. It must be generated from the USA A Link to the Past (SNES) ROM — see the steps above.";
+    } else if ([self.game.gameId isEqualToString:@"zelda1"]) {
+        valid = zelda1_validate_rom(url.path.UTF8String);
+        invalidMessage = @"That file is not the Zelda 1 (USA) PRG0 ROM. It must be the USA dump — PRG CRC 3fe272fb, PRG SHA-1 a12d74c73a0481599a5d832361d168f4737bbcf6.";
+    }
     if (!valid) {
         if (access)
             [url stopAccessingSecurityScopedResource];
-        [self showError:@"That file is not a valid zelda3_assets.dat. It must be generated from the USA A Link to the Past (SNES) ROM — see the steps above."];
+        [self showError:invalidMessage];
         return;
     }
     [fm removeItemAtPath:dest error:nil];

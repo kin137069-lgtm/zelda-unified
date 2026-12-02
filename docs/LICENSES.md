@@ -26,7 +26,8 @@ on adapted code.
 |---|---|---|
 | Zelda II — `troyedwardsjr/z2rs` | MIT | Permissive; keep the notice. |
 | Link's Awakening — `sp00nznet/LinksAwakening` | MIT | Permissive; keep the notice. |
-| The Legend of Zelda — `mstan/LegendOfZeldaNESRecomp` | **PolyForm Noncommercial 1.0.0** | Private personal use is a permitted purpose; no commercial use, no sublicensing. Keep the licence + notices in the build. |
+| The Legend of Zelda — `mstan/LegendOfZeldaNESRecomp` | **PolyForm Noncommercial 1.0.0** | Private personal use is a permitted purpose; no commercial use, no sublicensing. Keep the licence + notices in the build. **In this build (phase 4).** |
+| The Legend of Zelda — framework `mstan/nesrecomp` | **PolyForm Noncommercial 1.0.0** (+ `PERMISSIONS.md` additional grant) | Same terms as the game repo. **In this build (phase 4).** |
 | The Minish Cap — `999sian/tmc` | **GPL-3.0** | Copyleft. Private personal use is fine; if the app were ever distributed, the combined work must be offered under GPL-3.0 with source. |
 | The Minish Cap — `awkitsune/tmc_macos` | **No licence file** (unlicensed) | Its own code is all-rights-reserved by default; cannot be published/redistributed without sorting this out. |
 

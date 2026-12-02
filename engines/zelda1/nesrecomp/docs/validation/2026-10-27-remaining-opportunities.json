@@ -1,0 +1,1476 @@
+{
+  "schema_version": 1,
+  "issue": "beads-2dw.1.109",
+  "campaign": "beads-2wy8.1",
+  "audit_source_engine": "957e9902de9b91107e61bc981f2ca871c8740446",
+  "audit_source_zelda": "5d90eb7a10e13f5dd5c693a0204b29f7917ec198",
+  "branch": "docs/remaining-native-opportunities-20261027",
+  "scope": "Source/evidence audit only. No new game launches, implementations, stress tests or speedup measurements.",
+  "status": "audit-complete-opportunities-open",
+  "execution_issue": "beads-2dw.1.110",
+  "execution_branch": "perf/pipeline-burndown-20261028",
+  "current_results": [
+    "2026-10-28-board-deadline-results.json",
+    "2026-10-28-sprite-span-results.json",
+    "2026-10-28-apu-event-results.json",
+    "2026-10-28-hd-plan-results.json",
+    "2026-10-28-sram-native-results.json",
+    "2026-10-28-guarded-rom-results.json",
+    "2026-10-28-raster-job-results.json",
+    "2026-10-28-isolated-native-results.json",
+    "2026-10-28-hd-record-results.json",
+    "2026-10-28-presentation-bridge-results.json",
+    "2026-10-28-prepared-picture-results.json",
+    "2026-10-28-retained-voxel-results.json",
+    "2026-10-30-world-canvas-results.json",
+    "2026-10-31-wide-view-results.json",
+    "2026-10-31-rewind-history-results.json",
+    "2026-10-31-present-upload-results.json",
+    "2026-10-31-observer-results.json",
+    "2026-10-31-dma-service-results.json",
+    "2026-10-31-blank-interval-results.json",
+    "2026-10-31-native-service-results.json",
+    "2026-10-31-chr-plan-results.json",
+    "2026-10-31-rollback-digest-results.json",
+    "2026-10-31-audio-host-results.json",
+    "2026-10-31-pacing-reuse-results.json",
+    "2026-10-31-compiler-policy-results.json",
+    "2026-10-31-visual-jobs-results.json",
+    "2026-10-31-complex-board-scope-results.json",
+    "2026-10-31-startup-scope-results.json",
+    "2026-10-31-mmc5-mapping-candidate-results.json",
+    "2026-10-31-empty-view-candidate-results.json",
+    "2026-10-31-resident-gpu-results.json"
+  ],
+  "priorities": "Order expresses expected scope and evidence, not measured recoverable cost. Overlapping packages are not additive.",
+  "acceptance": "Each game neutral or positive. Small mixed samples inconclusive. Shared original/candidate defects are separate. Native saves protected; old save-state compatibility never required.",
+  "opportunities": [
+    {
+      "id": "NES01",
+      "package": "machine-intervals",
+      "priority": "P1",
+      "title": "Whole raster spans instead of one dot at a time",
+      "status": "selected-qualified-stable-HLE-raster",
+      "evidence": [
+        {
+          "file": "runner/cyc/hw_ppu.c",
+          "line": 1273,
+          "symbol": "static void render_span_dot(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_ppu.c#L1273"
+        },
+        {
+          "file": "runner/cyc/hw_ppu.c",
+          "line": 1306,
+          "symbol": "static void render_span_half_dot(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_ppu.c#L1306"
+        }
+      ],
+      "remaining": "Complete aligned stable HLE tile jobs now own background fetch, pixel composition/output, OAM pairs and observable events on NROM/MMC1/MMC3/GxROM. Active HD recording, other/read-triggered boards and boundary adapters retain the old implementation; this qualified scope is evaluated without claiming architectural exhaustion.",
+      "affected_profiles": [
+        "SMB3 active MMC3 gameplay; SMB1 NROM control; subsequent affected cycle titles"
+      ],
+      "next_decisive_check": "Final supported combined title regeneration and feature/owner handoff at the end of the campaign. Continue remaining independent opportunities, with NES18/20 next.",
+      "required_behavior": "Correct pixels/opacity, sprite-zero and overflow publication, register effects, mapper address/IRQ events, Zapper light and current-build continuation. LLE remains a separate working reference.",
+      "prior_issue": null,
+      "measured_additional_gain": [
+        {
+          "case": "smb-stock",
+          "host": "SERVER",
+          "reduction_percent": 19.554455445544548,
+          "decision": "positive in this matched run"
+        },
+        {
+          "case": "smb3-stock",
+          "host": "SERVER",
+          "reduction_percent": 17.11026615969582,
+          "decision": "positive in this matched run"
+        },
+        {
+          "case": "metroid-stock",
+          "host": "DESKTOP-HN15M1H",
+          "reduction_percent": 17.89137380191693,
+          "decision": "neutral/inconclusive; mixed samples"
+        },
+        {
+          "case": "zelda-stock",
+          "host": "SERVER",
+          "reduction_percent": 21.65605095541401,
+          "decision": "positive in this matched run"
+        },
+        {
+          "case": "gumshoe-stock",
+          "host": "SERVER",
+          "reduction_percent": 21.235521235521237,
+          "decision": "positive in this matched run"
+        },
+        {
+          "case": "zelda-world",
+          "host": "SERVER",
+          "reduction_percent": 13.253012048192769,
+          "decision": "positive in this matched run"
+        },
+        {
+          "case": "zelda-hd",
+          "host": "SERVER",
+          "reduction_percent": -0.8356545961002881,
+          "decision": "neutral/inconclusive; mixed samples"
+        }
+      ],
+      "execution_status": "selected-five-title-stock-and-Zelda-Fit-HD-qualified",
+      "results": "2026-10-28-raster-job-results.json",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES02",
+      "package": "machine-intervals",
+      "priority": "P1",
+      "title": "One CPU/device deadline service across multiple CPU cycles",
+      "status": "open-enhancement-profile-qualification",
+      "evidence": [
+        {
+          "file": "runner/cyc/hw_machine.c",
+          "line": 177,
+          "symbol": "void hw_cycle_start(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_machine.c#L177"
+        },
+        {
+          "file": "runner/cyc/hw_machine.c",
+          "line": 62,
+          "symbol": "static inline void run_tick(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_machine.c#L62"
+        },
+        {
+          "file": "runner/cyc/cpu6502.h",
+          "line": 83,
+          "symbol": "static inline uint8_t cpu_read(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cpu6502.h#L83"
+        }
+      ],
+      "remaining": "Generated CPU accesses still enter start/read-or-write/finish coordination. The existing optimization covers a tail within one CPU cycle. Consolidate ordinary execution and PPU/APU/mapper progress until the next actual bus/device/interrupt/host deadline.",
+      "affected_profiles": [
+        "Current cycle games; NTSC first, PAL when selected"
+      ],
+      "next_decisive_check": "Measure inclusive crossings in the same gameplay interval as NES01; implement a deadline-owned service rather than another callback-only fast path.",
+      "required_behavior": "NMI edge and IRQ poll ordering, DMA readiness, open bus, mapper clocks, observable accesses and hook/stop deadlines. An unchanged number of helper calls is not a contract.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "selected-stock-qualified-five-title-native-interval-package-v2",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES03",
+      "package": "machine-intervals",
+      "priority": "P1",
+      "title": "Integrated generated CPU blocks and ordinary memory service",
+      "status": "open-enhancement-profile-qualification",
+      "evidence": [
+        {
+          "file": "recompiler/src/cyc_codegen.c",
+          "line": 76,
+          "symbol": "#define CHUNK_SHIFT",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../recompiler/src/cyc_codegen.c#L76"
+        },
+        {
+          "file": "runner/cyc/cpu6502.h",
+          "line": 92,
+          "symbol": "static inline uint8_t cpu_read_rom(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cpu6502.h#L92"
+        },
+        {
+          "file": "runner/cyc/cyc_run.c",
+          "line": 79,
+          "symbol": "static void dispatch(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_run.c#L79"
+        }
+      ],
+      "remaining": "Static targets already use native gotos and ROM constants; RAM is already direct inside the bus router. Remaining work is cross-unit state traffic, instruction/chunk boundaries and repeated clock/bus guards. Revisit block/register ownership and observer-aware code generation as a coherent package.",
+      "affected_profiles": [
+        "Current native cycle games and active mod/hook configurations"
+      ],
+      "next_decisive_check": "Inspect one hot emitted block without editing it; attribute inclusive CPU/bus work after HLE and compare a regenerated fused-block experiment, not native coverage percentages.",
+      "required_behavior": "Interrupt boundaries, mapper writes and slot changes, hooks/read substitutions, self-modifying code, DMA and portable fallback. Fix the generator, never emitted C.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "selected-stock-qualified-five-title-native-interval-package-v2",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES04",
+      "package": "machine-intervals",
+      "priority": "P2",
+      "title": "Guarded native cartridge SRAM views",
+      "status": "open-design-deferred",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_ramview.c",
+          "line": 19,
+          "symbol": "static bool      prg_ram;",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_ramview.c#L19"
+        },
+        {
+          "file": "runner/cyc/cyc_ramview.c",
+          "line": 30,
+          "symbol": "static inline int phys_of(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_ramview.c#L30"
+        }
+      ],
+      "remaining": "The RAM-view physical mapping admits CPU RAM and FDS linear PRG RAM, not general cartridge RAM. Zelda copied routines remain a concrete candidate; a mapping-generation and write-watch contract can make them native without pretending SRAM is immutable.",
+      "affected_profiles": [
+        "Zelda copied MMC1 SRAM code; other supported writable-code mappings conditionally"
+      ],
+      "next_decisive_check": "Reuse beads-2dw.1.105; first attribute host CPU for the copied routines. Then qualify visible mapping, byte writes/debug pokes and PPU-edge read-gate changes on the supported MMC1 board.",
+      "required_behavior": "Every folded byte remains the visible byte, mapping/write changes exit or invalidate, restore revalidates and unsupported mappings interpret. Earlier 10.1% is emulated-cycle share, not possible CPU savings.",
+      "prior_issue": "beads-2dw.1.105",
+      "measured_additional_gain": null,
+      "execution_status": "evaluated-selected-fixed-SNROM-SRAM-with-device-deadlines",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES05",
+      "package": "machine-intervals",
+      "priority": "P2",
+      "title": "Board and observer capabilities chosen at stable boundaries",
+      "status": "open-enhancement-profile-qualification",
+      "evidence": [
+        {
+          "file": "runner/cyc/hw_machine.c",
+          "line": 227,
+          "symbol": "uint8_t hw_read_rom(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_machine.c#L227"
+        },
+        {
+          "file": "runner/cyc/hw_mapper.c",
+          "line": 1301,
+          "symbol": "void hw_cart_cpu_clock(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_mapper.c#L1301"
+        }
+      ],
+      "remaining": "MMC1 map stability and inert read guards are already delivered. Remaining repeated ROM-snoop, board, cheat/data-overlay and device-observer decisions can be consolidated into a qualified service profile with invalidation when configuration changes.",
+      "affected_profiles": [
+        "Boards/mod configurations with active versus absent read snoops, overlays and IRQ services"
+      ],
+      "next_decisive_check": "Count and inclusively sample the active callbacks in the selected gameplay interval; only build a profile when it removes a material complete path.",
+      "required_behavior": "Bank-qualified cheats, data overlays, MMC5 read snoops, actual active board devices and configuration changes. Do not silently specialize away supported mods.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "selected-stock-qualified-five-title-native-interval-package-v2",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES06",
+      "package": "machine-intervals",
+      "priority": "P1",
+      "title": "Complete event-driven APU synthesis spans",
+      "status": "open-unmeasured",
+      "evidence": [
+        {
+          "file": "runner/cyc/hw_apu.c",
+          "line": 350,
+          "symbol": "static void audio_cycle(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_apu.c#L350"
+        },
+        {
+          "file": "runner/cyc/hw_apu.c",
+          "line": 601,
+          "symbol": "void apu_cycle(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_apu.c#L601"
+        }
+      ],
+      "remaining": "The accepted cache avoids recalculating base-channel level, but timers, sequencer/DMC checks, expansion sampling and accumulation still advance every CPU cycle. Give the next channel/register/DMC/sample event one owner and synthesize the interval.",
+      "affected_profiles": [
+        "Audio-on cycle games; base APU first, expansion devices separately"
+      ],
+      "next_decisive_check": "Use audio-on gameplay after the current cache, recording timer-event density and inclusive audio cost. Replace a whole interval, with rounding/accumulation handled deliberately.",
+      "required_behavior": "PCM, phase, output filters, envelopes, frame IRQ, DMC bus steals and controller delays. Exact old floating-point accumulation may require a matching arithmetic formulation or conservative fallback.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "selected-base-APU-event-spans-stock-qualified-enhancement-and-expansion-evaluation-open",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES07",
+      "package": "machine-intervals",
+      "priority": "P2",
+      "title": "Native DMA transfer service with exact device deadlines",
+      "status": "evaluated-prototype-rejected",
+      "evidence": [
+        {
+          "file": "runner/cyc/hw_machine.c",
+          "line": 197,
+          "symbol": "dma_cycle();",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_machine.c#L197"
+        },
+        {
+          "file": "runner/cyc/hw_apu.c",
+          "line": 601,
+          "symbol": "void apu_cycle(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_apu.c#L601"
+        }
+      ],
+      "remaining": "This DMA stream candidate is rejected after exact correctness and per-game runtime qualification; other architectures remain possible.",
+      "affected_profiles": [
+        "Actual OAM/DMC-heavy gameplay; controller/Zapper interactions when affected"
+      ],
+      "next_decisive_check": "Independent durable handoff, then NES15 actual presentation candidate.",
+      "required_behavior": "Stolen cycles, CPU-held address, controller/register/open-bus reads, DMC/OAM collisions, interrupts and mapper observations.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "implemented-and-five-game-qualified-negative",
+      "result_file": "2026-10-31-native-dma-candidate-results.json",
+      "candidate_state": "prototype-evaluated-not-selected",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES08",
+      "package": "machine-intervals",
+      "priority": "P2",
+      "title": "Qualified polling-loop and blank-interval fast forwarding",
+      "status": "evaluated-selected-settled-nonvisible-device-intervals",
+      "evidence": [
+        {
+          "file": "runner/cyc/cpu6502.h",
+          "line": 78,
+          "symbol": "static inline void cpu_poll(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cpu6502.h#L78"
+        },
+        {
+          "file": "runner/cyc/hw_machine.c",
+          "line": 57,
+          "symbol": "static inline void sample_nmi(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_machine.c#L57"
+        }
+      ],
+      "remaining": "Stable nonvisible NTSC device intervals selected after four-stock plus Zelda Fit output/performance qualification. Content-qualified CPU polling-loop elimination, visible rendering-off bulk output, PAL and additional boards remain residuals; no architectural exhaustion claim.",
+      "affected_profiles": [
+        "Content-qualified active-gameplay waits and rendering-off intervals"
+      ],
+      "next_decisive_check": "Final supported regeneration and combined feature/performance/owner handoff; continue next burndown item only after independent PR and durable Beads validation.",
+      "required_behavior": "Final registers/RAM, loop exit, side-effectful reads, interrupt sampling, device time and input latency. No arbitrary dropped cycles.",
+      "prior_issue": null,
+      "measured_additional_gain": {
+        "metroid_observed_median_cpu_reduction_percent": 6.194690265486724,
+        "other_games": "neutral/inconclusive; raw medians and negative samples retained"
+      },
+      "execution_status": "selected-for-final-combined-integration",
+      "result_file": "2026-10-31-blank-interval-results.json",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES09",
+      "package": "native-content",
+      "priority": "P2",
+      "title": "Remaining hot ROM and RAM execution coverage",
+      "status": "open-unmeasured",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_run.c",
+          "line": 79,
+          "symbol": "static void dispatch(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_run.c#L79"
+        },
+        {
+          "file": "runner/cyc/cyc_ramview.c",
+          "line": 207,
+          "symbol": "int cyc_ramview_find(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_ramview.c#L207"
+        }
+      ],
+      "remaining": "Gumshoe received 2635 seeds in its accepted combined package. Other routes, titles, overlays and RAM images remain candidates only where meaningful hot execution still interprets.",
+      "affected_profiles": [
+        "Routes/titles with observed hot ROM or RAM fallback; Gumshoe existing seed work is baseline"
+      ],
+      "next_decisive_check": "Reuse bounded miss/capture logs from actual affected gameplay. Regenerate through the supported pipeline and measure the game; already near-100%-native SMB routes are not coverage projects.",
+      "required_behavior": "Reachable content/byte identities, writes, fallback behavior and normal game progression; no percentage gain from a coverage counter alone.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "evaluated-selected-qualified-Zelda-atomic-PRG-guarded-native-ROM-two-dispatch-families",
+      "execution_result": "2026-10-28-guarded-rom-results.json",
+      "execution_next": "Further native coverage only when built gameplay shows meaningful remaining interpreted cost; final combined regeneration and owner handoff remain.",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES10",
+      "package": "native-content",
+      "priority": "P2",
+      "title": "Whole game-service native replacements",
+      "status": "evaluated-selected-native-neighbor-sprite-service",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_hooks.c",
+          "line": 87,
+          "symbol": "cyc_hooks_due(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_hooks.c#L87"
+        },
+        {
+          "file": "runner/cyc/cyc_mod.c",
+          "line": 420,
+          "symbol": "bool cyc_mod_call_commit(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_mod.c#L420"
+        }
+      ],
+      "remaining": "A complete content-qualified Zelda neighboring-room sprite reset/cursor job is selected. Atlas is observed positive; Fit neutral/inconclusive with exact outputs. Other entity/collision/decompression/streaming services remain residuals, not architectural exhaustion.",
+      "affected_profiles": [
+        "A title with a demonstrated expensive decompression/streaming/collision/entity service"
+      ],
+      "next_decisive_check": "Independent actual engine/title PR and durable Beads handoff, then next serial item. Final combined supported regeneration, feature/performance and owner review remain pending.",
+      "required_behavior": "Inputs/outputs, shared RAM, RNG, relevant timing/device effects and failure paths; unsupported content keeps the original path. No guessed game logic.",
+      "prior_issue": null,
+      "measured_additional_gain": {
+        "zelda_atlas_observed_median_cpu_reduction_percent": 4.5698924731182755,
+        "zelda_fit": "neutral/inconclusive; mixed samples retained"
+      },
+      "execution_status": "selected-for-final-combined-integration",
+      "result_file": "2026-10-31-native-service-results.json",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES11",
+      "package": "visual-products",
+      "priority": "P1",
+      "title": "One stock/custom rendering product pipeline",
+      "status": "evaluated-selected-Zelda-prepared-picture-fusion-remains-unmeasured",
+      "evidence": [
+        {
+          "file": "runner/cyc/hw_ppu.c",
+          "line": 752,
+          "symbol": "static void compute_pixel(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_ppu.c#L752"
+        },
+        {
+          "file": "runner/cyc/hw_ppu.c",
+          "line": 839,
+          "symbol": "static void output_pixel(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_ppu.c#L839"
+        },
+        {
+          "file": "runner/cyc/cyc_render.c",
+          "line": 163,
+          "symbol": "const uint32_t *cyc_render_present(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_render.c#L163"
+        }
+      ],
+      "remaining": "The original broader stock/custom raster-product fusion remains unmeasured. This selected revision-owned Zelda picture removes a demonstrated repeated consumer job; it does not replace the per-dot producer or fuse other title wide views. Reassess fusion after the remaining decoder/span/material evaluations; required raster/status/mapper/light outputs are a contract, not a constraint on implementation.",
+      "affected_profiles": [
+        "SMB1/SMB3/Metroid custom wide views; Zelda custom views; Zapper-aware consumers"
+      ],
+      "next_decisive_check": "Complete remaining decoder/span/material evaluations, then final supported combined regeneration and owner handoff. Reopen full stock/custom product fusion if attribution selects it.",
+      "required_behavior": "Required screenshots/raw pixels, collision/status consumers, mid-frame effects, Zapper and mapper events. Avoiding duplicate work does not mean dropping those products.",
+      "prior_issue": null,
+      "measured_additional_gain": [
+        {
+          "case": "zelda-hd",
+          "host": "DESKTOP-HN15M1H",
+          "median_cpu_reduction_percent": -5.263157894736836,
+          "decision": "mixed/inconclusive; no demonstrated win or reproducible regression"
+        },
+        {
+          "case": "zelda-hd",
+          "host": "SERVER",
+          "median_cpu_reduction_percent": -1.3440860215053752,
+          "decision": "mixed/inconclusive; no demonstrated win or reproducible regression"
+        },
+        {
+          "case": "zelda-stock",
+          "host": "SERVER",
+          "median_cpu_reduction_percent": 4.175365344467641,
+          "decision": "positive in this bounded workload"
+        },
+        {
+          "case": "zelda-voxel",
+          "host": "SERVER",
+          "median_cpu_reduction_percent": 38.76543209876543,
+          "decision": "positive in this bounded workload"
+        },
+        {
+          "case": "zelda-world",
+          "host": "SERVER",
+          "median_cpu_reduction_percent": -1.5789473684210575,
+          "decision": "mixed/inconclusive; no demonstrated win or reproducible regression"
+        }
+      ],
+      "execution_status": "selected-scoped-Zelda-prepared-picture",
+      "result_file": "2026-10-28-prepared-picture-results.json",
+      "pull_request": "https://github.com/mstan/LegendOfZeldaNESRecomp/pull/11",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES12",
+      "package": "visual-products",
+      "priority": "P2",
+      "title": "Shared CHR/nametable/OAM preparation by mutation generation",
+      "status": "evaluated-deferred-shared-chr-plan",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_render.c",
+          "line": 100,
+          "symbol": "void cyc_render_tile(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_render.c#L100"
+        },
+        {
+          "file": "runner/cyc/cyc_render.c",
+          "line": 122,
+          "symbol": "void cyc_render_sprites(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_render.c#L122"
+        }
+      ],
+      "remaining": "Owned CHR capture/decode plan v1 has matching measured outputs but no demonstrated gain in Zelda Fit/Atlas. Other consumers and ownership algorithms remain unmeasured residuals; retained portal gameplay remains unqualified.",
+      "affected_profiles": [
+        "Custom wide, HD and voxel consumers with repeated tile/sprite preparation"
+      ],
+      "next_decisive_check": "Independent durable Beads handoff, then next serial item. Revisit only with a different measured consumer/algorithm; do not repeat accepted or no-benefit checks.",
+      "required_behavior": "CHR RAM writes/bank changes, palette/scanline state, flips, clipping, transparency, sprite order and restore invalidation.",
+      "prior_issue": null,
+      "measured_additional_gain": {
+        "zelda_fit": "neutral/inconclusive; equal median",
+        "zelda_atlas": "neutral/inconclusive; raw median -.2604%, mixed pairs"
+      },
+      "execution_status": "evaluated-unselected-prototype",
+      "result_file": "2026-10-31-chr-plan-results.json",
+      "candidate_state": "prototype-evaluated-not-selected",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES13",
+      "package": "visual-products",
+      "priority": "P1",
+      "title": "HD recording as compact tile/run records",
+      "status": "evaluated-deferred-no-demonstrated-gain",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_hdpack.c",
+          "line": 77,
+          "symbol": "void cyc_hdpack_bg_reload(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_hdpack.c#L77"
+        },
+        {
+          "file": "runner/cyc/cyc_hdpack.c",
+          "line": 81,
+          "symbol": "void cyc_hdpack_bg_shift(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_hdpack.c#L81"
+        },
+        {
+          "file": "runner/cyc/cyc_hdpack.c",
+          "line": 98,
+          "symbol": "void cyc_hdpack_pixel(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_hdpack.c#L98"
+        }
+      ],
+      "remaining": "Pooled compact pixel IDs and circular fetched/color records both preserve measured behavior but show neutral/inconclusive built-game CPU results. Neither is selected. The recording-to-sampler bridge remains; only a later measured end-to-end replacement justifies reopening this item.",
+      "affected_profiles": [
+        "Zelda Remastered active HD; other real enabled HD packs"
+      ],
+      "next_decisive_check": "Both recorder prototypes are deferred and independently validated. Full HdPixel materialization remains an NES13 follow-up; NES15 is the separate legacy graphics bridge and is now evaluated. Continue the serial register after validator handoff.",
+      "required_behavior": "Bytes actually fetched across mid-tile bank/CHR changes, palette timing, sprite priority, masks/emphasis, exact native fallback and current-build saves.",
+      "prior_issue": null,
+      "measured_additional_gain": [
+        {
+          "case": "zelda-hd",
+          "package": "v1",
+          "host": "DESKTOP-HN15M1H",
+          "reduction_percent": 0.7246376811594235,
+          "decision": "rejected: neutral/inconclusive"
+        },
+        {
+          "case": "zelda-hd",
+          "package": "v2",
+          "host": "SERVER",
+          "reduction_percent": -0.5305039787798504,
+          "decision": "rejected: neutral/inconclusive"
+        }
+      ],
+      "execution_status": "evaluated-two-rejected-prototypes",
+      "results": "2026-10-28-hd-record-results.json",
+      "candidate_state": "prototype-evaluated-not-selected",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES14",
+      "package": "visual-products",
+      "priority": "P1",
+      "title": "HD lookup, conditions and composition as one render job",
+      "status": "selected-qualified-Zelda-CPU-layered-composition",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_hdpack.c",
+          "line": 133,
+          "symbol": "const uint32_t *cyc_hdpack_present(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_hdpack.c#L133"
+        },
+        {
+          "file": "runner/src/hdpack.c",
+          "line": 237,
+          "symbol": "static int cond_eval(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/src/hdpack.c#L237"
+        },
+        {
+          "file": "runner/src/hdpack.c",
+          "line": 1124,
+          "symbol": "void hdpack_upscale(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/src/hdpack.c#L1124"
+        }
+      ],
+      "remaining": "Selected CPU layered lookup/composition for qualified Zelda gameplay; resident GPU architecture and scale qualification are a separate open requirement under NES32.",
+      "affected_profiles": [
+        "Same real active HD-pack gameplay as NES13"
+      ],
+      "next_decisive_check": "Retain qualified CPU behavior in the combined build; evaluate resident GPU jobs and scale targets under NES32.",
+      "required_behavior": "All supported condition semantics, sprite/background blending and fallback pixels; do not claim unsupported pack audio or conditions become implemented.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "evaluated-selected-qualified-Zelda-layered-module-others-original-runtime",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true,
+      "result_file": "2026-10-28-hd-plan-results.json"
+    },
+    {
+      "id": "NES15",
+      "package": "visual-products",
+      "priority": "P1",
+      "title": "Replace the copy-based presentation compatibility bridge",
+      "status": "evaluated-prototype-rejected",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_presentation.c",
+          "line": 16,
+          "symbol": "void cyc_presentation_sync(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_presentation.c#L16"
+        }
+      ],
+      "remaining": "This native CHR snapshot candidate is rejected after exact correctness/per-game qualification; other presentation ownership architectures remain possible.",
+      "affected_profiles": [
+        "Cycle custom/HD/voxel callers of cyc_presentation_sync"
+      ],
+      "next_decisive_check": "Independent durable handoff, then NES20 actual isolation ownership candidate.",
+      "required_behavior": "Consumers see the correct completed-frame/mapping data, live bank/CHR changes and state restores; keep an adapter for unported consumers.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "implemented-and-five-game-qualified-negative",
+      "results": "2026-10-28-presentation-bridge-results.json",
+      "candidate_state": "prototype-evaluated-not-selected",
+      "candidate_decision_recorded": true,
+      "result_file": "2026-10-31-chr-snapshot-candidate-results.json"
+    },
+    {
+      "id": "NES16",
+      "package": "visual-products",
+      "priority": "P2",
+      "title": "Whole-view widescreen preparation and span composition",
+      "status": "evaluated-deferred-Metroid-whole-view-plans",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_render.c",
+          "line": 163,
+          "symbol": "const uint32_t *cyc_render_present(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_render.c#L163"
+        },
+        {
+          "file": "runner/cyc/cyc_render.c",
+          "line": 122,
+          "symbol": "void cyc_render_sprites(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_render.c#L122"
+        }
+      ],
+      "remaining": "Metroid 2D source/attribute plans v1/v2 deferred: no demonstrated built CPU gain. SMB1/SMB3/Gumshoe and broader whole-view producer alternatives remain unchanged/unmeasured residual; not architecture exhaustion.",
+      "affected_profiles": [
+        "SMB1/SMB3/Metroid/Gumshoe real widened gameplay and Fit resizing"
+      ],
+      "next_decisive_check": "No third tuning trial. Revisit only when measured inclusive whole-view cost selects a different substantial replacement; GPU/upload is NES24. Continue another campaign candidate after independent durable disposition gate.",
+      "required_behavior": "Real margin content, entity visibility, priority, camera wrap, HUD placement and arbitrary Fit resize behavior; no black-margin speedup.",
+      "prior_issue": null,
+      "measured_additional_gain": [
+        {
+          "version": "v1",
+          "profile": "21:9",
+          "host": "SERVER",
+          "median_cpu_reduction_percent": -0.5780346820809301,
+          "decision": "neutral/inconclusive; no proven gain"
+        },
+        {
+          "version": "v1",
+          "profile": "32:9",
+          "host": "SERVER",
+          "median_cpu_reduction_percent": 1.764705882352946,
+          "decision": "neutral/inconclusive; no proven gain"
+        },
+        {
+          "version": "v2",
+          "profile": "21:9",
+          "host": "SERVER",
+          "median_cpu_reduction_percent": -2.39520958083832,
+          "decision": "negative medians/mixed-or-tied samples; no demonstrated gain, not selected"
+        },
+        {
+          "version": "v2",
+          "profile": "32:9",
+          "host": "SERVER",
+          "median_cpu_reduction_percent": -1.8072289156626509,
+          "decision": "negative medians/mixed-or-tied samples; no demonstrated gain, not selected"
+        }
+      ],
+      "execution_status": "deferred-after-two-built-game-experiments",
+      "result_file": "2026-10-31-wide-view-results.json",
+      "candidate_state": "prototype-evaluated-not-selected",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES17",
+      "package": "visual-products",
+      "priority": "P2",
+      "title": "Retained voxel terrain and sprite assembly",
+      "status": "evaluated-selected-Zelda-retained-terrain",
+      "evidence": [
+        {
+          "file": "runner/src/voxel_renderer.c",
+          "line": 575,
+          "symbol": "static void render_terrain(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/src/voxel_renderer.c#L575"
+        },
+        {
+          "file": "runner/src/voxel_renderer.c",
+          "line": 937,
+          "symbol": "static void render_sprites(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/src/voxel_renderer.c#L937"
+        }
+      ],
+      "remaining": "Zelda retains exact resolved terrain commands and color/depth. Other title opt-ins and dynamic sprite assembly remain unmeasured/deferred; original Metroid shared restore defect is separate, not a rejection. Reassess actor assembly using remaining post-retention costs; no architectural exhaustion claim.",
+      "affected_profiles": [
+        "Zelda/Metroid/other supported voxel diorama and first-person modes"
+      ],
+      "next_decisive_check": "Final combined supported generation/link and owner handoff; separately reassess other title opt-ins and dynamic actor assembly when selected by actual remaining costs.",
+      "required_behavior": "Tile heights, clipping, transparent cards, actor grouping, proportional shadows, HUD and camera/input behavior. Shared Metroid restore defect remains separate.",
+      "prior_issue": null,
+      "measured_additional_gain": [
+        {
+          "case": "zelda-first-person",
+          "host": "DESKTOP-HN15M1H",
+          "median_cpu_reduction_percent": 46.07843137254902,
+          "decision": "positive in this bounded workload"
+        },
+        {
+          "case": "zelda-voxel",
+          "host": "SERVER",
+          "median_cpu_reduction_percent": 44.3089430894309,
+          "decision": "positive in this bounded workload"
+        }
+      ],
+      "execution_status": "selected-scoped-Zelda-retained-terrain",
+      "result_file": "2026-10-28-retained-voxel-results.json",
+      "pull_requests": {
+        "engine": "https://github.com/mstan/nesrecomp/pull/85",
+        "zelda": "https://github.com/mstan/LegendOfZeldaNESRecomp/pull/12"
+      },
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES18",
+      "package": "seamless-world",
+      "priority": "P1",
+      "title": "Persistent neighboring-room simulation service",
+      "status": "selected-qualified-isolated-native-service",
+      "evidence": [
+        {
+          "file": "src/zelda_world_rooms.c",
+          "line": 161,
+          "symbol": "static void tick(",
+          "source_commit": "5d90eb7a10e13f5dd5c693a0204b29f7917ec198",
+          "link": "https://github.com/mstan/LegendOfZeldaNESRecomp/blob/5d90eb7a10e13f5dd5c693a0204b29f7917ec198/src/zelda_world_rooms.c#L161"
+        },
+        {
+          "file": "src/zelda_world_rooms.c",
+          "line": 251,
+          "symbol": "Visible region plus one room beyond the view.",
+          "source_commit": "5d90eb7a10e13f5dd5c693a0204b29f7917ec198",
+          "link": "https://github.com/mstan/LegendOfZeldaNESRecomp/blob/5d90eb7a10e13f5dd5c693a0204b29f7917ec198/src/zelda_world_rooms.c#L251"
+        }
+      ],
+      "remaining": "Selected qualified native memory execution for neighboring-room guest services; existing persistent actors/timers/RNG and activation cadence preserved. Further persistent scratch contexts deferred on attribution. Qualified Fit performance and dungeon/adaptive/all-map correctness; no exhaustive content audit.",
+      "affected_profiles": [
+        "Zelda Seamless Overworld ordinary Fit, dungeon and atlas modes"
+      ],
+      "next_decisive_check": "Final supported combined regeneration and owner handoff; further persistent contexts deferred on measured cost rather than preserving ownership by assumption.",
+      "required_behavior": "Visible/adjacent actors still update before entry, RNG and timers remain consistent, room handoffs/doors/portals and shared progress remain correct. Slowing simulation is not equivalent performance.",
+      "prior_issue": "beads-2dw.18.4",
+      "measured_additional_gain": [
+        {
+          "profile": "world",
+          "host": "DESKTOP-HN15M1H",
+          "reduction_percent": 10.22727272727273,
+          "decision": "positive in this matched run"
+        },
+        {
+          "profile": "stock",
+          "host": "SERVER",
+          "reduction_percent": 0.6276150627615107,
+          "decision": "neutral/inconclusive; mixed samples"
+        },
+        {
+          "profile": "hd",
+          "host": "DESKTOP-HN15M1H",
+          "reduction_percent": 0.7462686567164201,
+          "decision": "positive in this matched run"
+        }
+      ],
+      "execution_status": "selected-Fit-performance-and-dungeon-adaptive-full-map-correctness",
+      "results": "2026-10-28-isolated-native-results.json",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES19",
+      "package": "seamless-world",
+      "priority": "P2",
+      "title": "Persistent world raster/material products",
+      "status": "evaluated-selected-Zelda-retained-viewport",
+      "evidence": [
+        {
+          "file": "src/zelda_world.c",
+          "line": 219,
+          "symbol": "static void prepare_rasters(",
+          "source_commit": "5d90eb7a10e13f5dd5c693a0204b29f7917ec198",
+          "link": "https://github.com/mstan/LegendOfZeldaNESRecomp/blob/5d90eb7a10e13f5dd5c693a0204b29f7917ec198/src/zelda_world.c#L219"
+        },
+        {
+          "file": "src/zelda_world.c",
+          "line": 254,
+          "symbol": "static void draw_actors(",
+          "source_commit": "5d90eb7a10e13f5dd5c693a0204b29f7917ec198",
+          "link": "https://github.com/mstan/LegendOfZeldaNESRecomp/blob/5d90eb7a10e13f5dd5c693a0204b29f7917ec198/src/zelda_world.c#L254"
+        },
+        {
+          "file": "src/zelda_world.c",
+          "line": 424,
+          "symbol": "const uint32_t *zelda_world_present(",
+          "source_commit": "5d90eb7a10e13f5dd5c693a0204b29f7917ec198",
+          "link": "https://github.com/mstan/LegendOfZeldaNESRecomp/blob/5d90eb7a10e13f5dd5c693a0204b29f7917ec198/src/zelda_world.c#L424"
+        }
+      ],
+      "remaining": "Persistent terrain viewport plus old-actor rectangle restoration selected for mode3; camera moves still rebuild. Incremental camera-shift reuse deferred, not architectural exhaustion; upload remains NES24. Native presentation boundaries/current-build loads qualified in both builds.",
+      "affected_profiles": [
+        "Zelda Seamless Fit/dungeon/atlas; bomb/menu/death presentation"
+      ],
+      "next_decisive_check": "Final supported combined generation/link, five-title feature/performance and owner handoff. Reassess incremental camera shifts only when remaining measured costs select them.",
+      "required_behavior": "Bomb-wide flash, inventory/death/Continue framing, arbitrary aspect, palettes, changing tiles and dungeon doors remain correct. Do not reintroduce 4:3 transitions.",
+      "prior_issue": null,
+      "measured_additional_gain": [
+        {
+          "case": "zelda-world",
+          "host": "DESKTOP-HN15M1H",
+          "median_cpu_reduction_percent": 0.0,
+          "decision": "neutral/inconclusive within quantization/variation; no demonstrated gain"
+        },
+        {
+          "case": "zelda-atlas",
+          "host": "SERVER",
+          "median_cpu_reduction_percent": 21.830985915492963,
+          "decision": "positive in this bounded workload"
+        }
+      ],
+      "execution_status": "selected-scoped-seamless-world-viewport",
+      "result_file": "2026-10-30-world-canvas-results.json",
+      "pull_request": "https://github.com/mstan/LegendOfZeldaNESRecomp/pull/13",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES20",
+      "package": "seamless-world",
+      "priority": "P1",
+      "title": "Replace full-machine isolation copy/restore with explicit ownership",
+      "status": "evaluated-selected-accessible-storage-isolation",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_mod.c",
+          "line": 269,
+          "symbol": "bool cyc_mod_isolate_begin(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_mod.c#L269"
+        },
+        {
+          "file": "runner/cyc/cyc_state.c",
+          "line": 496,
+          "symbol": "void cyc_snapshot_take(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_state.c#L496"
+        },
+        {
+          "file": "runner/cyc/cyc_state.c",
+          "line": 530,
+          "symbol": "void cyc_snapshot_restore(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_state.c#L530"
+        }
+      ],
+      "remaining": "Physical WRAM storage ownership selected for qualified isolated scopes; broader context/snapshot architectures remain possible.",
+      "affected_profiles": [
+        "Zelda room updates and other supported isolated guest-service callers"
+      ],
+      "next_decisive_check": "Independent durable PR handoff, then NES23 candidate.",
+      "required_behavior": "No leaked device clocks, native saves, inventory/shared progress or media/audio changes; refusal of forbidden effects and exact authoritative host continuation.",
+      "prior_issue": null,
+      "measured_additional_gain": [
+        {
+          "case": "zelda-live-atlas",
+          "host": "DESKTOP-HN15M1H",
+          "reduction_percent": 4.761904761904767,
+          "reference_cpu_seconds": 2.625,
+          "candidate_cpu_seconds": 2.5,
+          "decision": "positive5/5confirmationpairs; standardfivegamesneutral/inconclusive"
+        }
+      ],
+      "execution_status": "implemented-and-qualified-five-games-plus-live-Atlas",
+      "results": "2026-10-28-isolated-native-results.json",
+      "candidate_state": "scoped-runtime-selected",
+      "candidate_decision_recorded": true,
+      "result_file": "2026-10-31-isolation-storage-results.json"
+    },
+    {
+      "id": "NES21",
+      "package": "state-ownership",
+      "priority": "P2",
+      "title": "One authoritative state image for save, rewind and mod records",
+      "status": "evaluated-selected-stable-rewind-preview-ownership",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_state.c",
+          "line": 104,
+          "symbol": "bool cyc_state_save(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_state.c#L104"
+        },
+        {
+          "file": "runner/cyc/cyc_state.c",
+          "line": 82,
+          "symbol": "static void chunk(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_state.c#L82"
+        }
+      ],
+      "remaining": "Existing canonical image/ring ownership was baseline. Stable retained previews selected; vector-front shifts removed. Serializer scratch/directwriter and eager-thumbnail residuals deferred on currentattribution, not exhausted.",
+      "affected_profiles": [
+        "Current-build save/rewind-heavy games; active HD/world records when enabled"
+      ],
+      "next_decisive_check": "File reviewed PR and final combined supported generation/link, five-title feature/performance and owner handoff. No more per-item game matrix; choose another independent opportunity after durable validator handoff.",
+      "required_behavior": "Current-build save/load/rewind correctness and malformed-input rejection; persistent native saves protected. Old-state compatibility, old layout and private cache byte identity are not requirements.",
+      "prior_issue": null,
+      "measured_additional_gain": [
+        {
+          "title": "smb3",
+          "trial": "first-trial",
+          "median_cpu_reduction_percent": 2.1739130434782594,
+          "assessment": "small positive median with mixed/tied pairs; neutral/suggestive within variation"
+        },
+        {
+          "title": "smb",
+          "trial": "first-trial",
+          "median_cpu_reduction_percent": 2.0942408376963373,
+          "assessment": "small positive median with mixed/tied pairs; neutral/suggestive within variation"
+        },
+        {
+          "title": "metroid",
+          "trial": "first-trial",
+          "median_cpu_reduction_percent": 4.591836734693877,
+          "assessment": "positive in this bounded run; effect size varies"
+        },
+        {
+          "title": "gumshoe",
+          "trial": "first-trial",
+          "median_cpu_reduction_percent": 4.545454545454541,
+          "assessment": "small positive median with mixed/tied pairs; neutral/suggestive within variation"
+        },
+        {
+          "title": "zelda",
+          "trial": "first-trial",
+          "median_cpu_reduction_percent": -2.9629629629629672,
+          "assessment": "neutral/inconclusive across two opposing trials; no pooled win and no reproduced regression"
+        },
+        {
+          "title": "zelda",
+          "trial": "targeted-replication",
+          "median_cpu_reduction_percent": 2.3809523809523836,
+          "assessment": "neutral/inconclusive across two opposing trials; no pooled win and no reproduced regression"
+        }
+      ],
+      "execution_status": "selected-scoped-stable-history-retention",
+      "result_file": "2026-10-31-rewind-history-results.json",
+      "runtime_commit": "8df7b500e88466fe5dfd7fd78a555b114ba85071",
+      "pull_request": "https://github.com/mstan/nesrecomp/pull/86",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES22",
+      "package": "state-ownership",
+      "priority": "P2",
+      "title": "Rollback capture/digest/replay ownership",
+      "status": "evaluated-rejected-digest-replay-fork",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_net.c",
+          "line": 84,
+          "symbol": "void cyc_net_finish(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_net.c#L84"
+        },
+        {
+          "file": "runner/cyc/cyc_session.c",
+          "line": 197,
+          "symbol": "void cyc_session_frame_end(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_session.c#L197"
+        }
+      ],
+      "remaining": "Portable full-domain xxHash32 prototype rejected after one actual candidate replay fork;4/4baselinepasses,3/4candidatepasses. Cause unresolved, no shared failure claim. Capture ownership/changed-region hashing and negotiated trace-off remain residuals; capability issue100 stays open.",
+      "affected_profiles": [
+        "Actual delayed-peer cycle netplay and current-build replay"
+      ],
+      "next_decisive_check": "Independent durable Beads handoff, then next serial item. Any revisit must resolve the actual replay fork; do not preserve private FNV values as a new constraint.",
+      "required_behavior": "Deterministic peer input, current-build restore, all authoritative state and before-frame-0 capability/profile agreement; same-host checks do not establish cross-build compatibility.",
+      "prior_issue": "beads-2dw.1.100",
+      "measured_additional_gain": null,
+      "execution_status": "evaluated-unselected-prototype",
+      "result_file": "2026-10-31-rollback-digest-results.json",
+      "candidate_state": "prototype-evaluated-not-selected",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES23",
+      "package": "state-ownership",
+      "priority": "P2",
+      "title": "Observer/history work integrated with semantic events",
+      "status": "evaluated-prototype-rejected",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_ring.c",
+          "line": 24,
+          "symbol": "void cyc_ring_push(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_ring.c#L24"
+        },
+        {
+          "file": "runner/cyc/cyc_net.c",
+          "line": 56,
+          "symbol": "cyc_trace_enabled=true;",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_net.c#L56"
+        }
+      ],
+      "remaining": "Typed producer history admission rejected after actual Atlas outputs/ring/continuation/runtime screen; other observation ownership designs remain possible.",
+      "affected_profiles": [
+        "Offline production history and netplay trace/digest consumers, measured separately"
+      ],
+      "next_decisive_check": "Independent durable handoff, then NES25 actual audio ownership candidate.",
+      "required_behavior": "Required fault information, ring consumers, hooks and agreed peer digests remain correct. Do not disable netplay hashing unilaterally; establish a common validated profile before changing its simulation identity.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "implemented-and-Atlas-screened-negative",
+      "result_file": "2026-10-31-observer-admission-results.json",
+      "candidate_state": "prototype-evaluated-not-selected",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES24",
+      "package": "host-delivery",
+      "priority": "P2",
+      "title": "Frame conversion, texture upload and GPU residency",
+      "status": "evaluated-deferred-region-upload-prototypes",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_render.c",
+          "line": 163,
+          "symbol": "const uint32_t *cyc_render_present(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_render.c#L163"
+        },
+        {
+          "file": "runner/cyc/cyc_sdl.c",
+          "line": 1203,
+          "symbol": "SDL_UpdateTexture(s_tex, NULL, pic, w * 4);",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_sdl.c#L1203"
+        }
+      ],
+      "remaining": "Both tiled SDL upload prototypes declined after negative atlas screening on software/D3D11. Indexed GPU/native-frame conversion and alternate resident producer/API designs remain unmeasured residuals; no architectural exhaustion claim.",
+      "affected_profiles": [
+        "Actual SDL stock/wide/HD/voxel presentation; software and selected GPU backend"
+      ],
+      "next_decisive_check": "No third tiled-upload tuning trial. Revisit only with a materially different measured complete presentation design. Continue NES23 after independent durable handoff.",
+      "required_behavior": "Palette/emphasis, screenshots, filters, resize, UI/HUD and output latency; retain software presentation and supported-platform fallback.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "deferred-after-two-built-game-screening-experiments",
+      "result_file": "2026-10-31-present-upload-results.json",
+      "candidate_state": "prototype-evaluated-not-selected",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES25",
+      "package": "host-delivery",
+      "priority": "P3",
+      "title": "Audio host buffering and queue ownership",
+      "status": "evaluated-prototype-package-rejected",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_sdl.c",
+          "line": 269,
+          "symbol": "static SDL_AudioDeviceID s_audio_dev;",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_sdl.c#L269"
+        },
+        {
+          "file": "runner/cyc/hw_apu.c",
+          "line": 192,
+          "symbol": "void apu_audio_enable(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_apu.c#L192"
+        }
+      ],
+      "remaining": "Delivered callback-plus-fallback queue package rejected after actual paced game screen; callback activation/physical audio remain unqualified and broader designs remain possible.",
+      "affected_profiles": [
+        "Real audio-device gameplay; queues/underruns distinct from dummy output timing"
+      ],
+      "next_decisive_check": "Independent durable handoff, then NES26 candidate with existing pacing checks.",
+      "required_behavior": "PCM, latency, pause/resume, volume and fast-forward behavior; muting or disabling emulation is not an optimization win.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "implemented-and-paced-WASAPI-requested-screen-negative",
+      "result_file": "2026-10-31-audio-queue-candidate-results.json",
+      "candidate_state": "prototype-evaluated-not-selected",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES26",
+      "package": "host-delivery",
+      "priority": "P3",
+      "title": "Pacing and presentation deadlines",
+      "status": "evaluated-new-admission-prototype-rejected",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_sdl.c",
+          "line": 118,
+          "symbol": "s_uncapped;",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_sdl.c#L118"
+        },
+        {
+          "file": "runner/cyc/cyc_frame_pacing.h",
+          "line": 9,
+          "symbol": "static inline bool cyc_frame_present_due(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_frame_pacing.h#L9"
+        }
+      ],
+      "remaining": "Backend-independent admission package rejected after actual paced Atlas CPU/delivery/state screen; not merely historical timer reuse or architectural exhaustion.",
+      "affected_profiles": [
+        "Normal paced play, fast-forward and slow-display presentation"
+      ],
+      "next_decisive_check": "Independent durable handoff, then remaining NES30/NES31 candidates.",
+      "required_behavior": "No worse user-visible pacing/latency or broken fast-forward. Retain the earlier failed candidate as rejected, not an open ready-to-ship win.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "implemented-and-paced-Atlas-screened-negative",
+      "result_file": "2026-10-31-presentation-admission-results.json",
+      "candidate_state": "prototype-evaluated-not-selected",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES27",
+      "package": "host-delivery",
+      "priority": "P2",
+      "title": "Compiler policy and generated-code layout",
+      "status": "selected-qualified-SMB1-target-IPO",
+      "evidence": [
+        {
+          "file": "recompiler/src/cyc_codegen.c",
+          "line": 76,
+          "symbol": "#define CHUNK_SHIFT",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../recompiler/src/cyc_codegen.c#L76"
+        },
+        {
+          "file": "runner/cyc/project.cmake",
+          "line": 150,
+          "symbol": "target_compile_features(${target} PRIVATE c_std_11)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/project.cmake#L150"
+        }
+      ],
+      "remaining": "Current SMB1-only Win64GNU15.2 O3 normalUI/NET target IPO qualified; old globalO2 IPO106 unresolved, other titles/compiler policies/PGO/layout unqualified.",
+      "affected_profiles": [
+        "SMB1 Fit defect; current gameplay-trained compiler policies across affected consumers"
+      ],
+      "next_decisive_check": "Independent actual PR-head and durable Beads validation, then next serial item. Fresh combined final title/CLI builds and owner review remain.",
+      "required_behavior": "Every affected game remains neutral or positive and correct; generated coverage/build size are not vetoes by themselves, but startup/memory costs must be recorded.",
+      "prior_issue": "beads-2dw.1.106",
+      "measured_additional_gain": [
+        {
+          "game": "SMB1",
+          "profile": "Fit normalUI/NET compiled O3targetIPO",
+          "host": "DESKTOP-HN15M1H",
+          "reduction_percent": 14.615384615384619,
+          "decision": "positive in all3matchedpairs"
+        }
+      ],
+      "execution_status": "evaluated-selected-SMB1-current-O3",
+      "result_file": "2026-10-31-compiler-policy-results.json",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES28",
+      "package": "host-delivery",
+      "priority": "P3",
+      "title": "Parallel immutable visual jobs",
+      "status": "evaluated-rejected-row-worker",
+      "evidence": [
+        {
+          "file": "runner/cyc/cyc_render.c",
+          "line": 12,
+          "symbol": "static uint32_t        s_canvas",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_render.c#L12"
+        },
+        {
+          "file": "runner/src/voxel_renderer.c",
+          "line": 1147,
+          "symbol": "int nes_voxel_render(",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/src/voxel_renderer.c#L1147"
+        }
+      ],
+      "remaining": "Current immutable row-worker prototype rejected on3/3CPU+wall cost increases; other projected/binning designs, HD and moving/animated/firstperson work remain unqualified residuals.",
+      "affected_profiles": [
+        "A measured independent HD/wide/voxel visual job after immutable ownership exists"
+      ],
+      "next_decisive_check": "Independent durable Beads validation, thenNES30. Revisit only a different coherent design/current workload basis.",
+      "required_behavior": "Deterministic authoritative simulation, no races/lifetime errors, bounded queues and acceptable latency; serial portable fallback remains usable.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "evaluated-current-immutable-row-worker-negative",
+      "result_file": "2026-10-31-visual-jobs-results.json",
+      "candidate_state": "prototype-evaluated-not-selected",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES29",
+      "package": "conditional-services",
+      "priority": "P3",
+      "title": "FDS BIOS, disk transfer and RAM publication as native services",
+      "status": "parked-owner-excluded-FDS",
+      "evidence": [
+        {
+          "file": "runner/cyc/hw_fds_hle.c",
+          "line": 2,
+          "symbol": "the Famicom Disk System HLE tier",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_fds_hle.c#L2"
+        },
+        {
+          "file": "runner/cyc/cyc_core.h",
+          "line": 104,
+          "symbol": "The frame just run was part of a disk load",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_core.h#L104"
+        }
+      ],
+      "remaining": "Cartridge NES games have no common BIOS to consolidate. FDS does: current HLE observes ID/load spans, auto-swaps and removes host pacing during loading while retaining the low-level drive/recompiled BIOS. A true BIOS/media service and loaded-image preparation are a separate larger opportunity.",
+      "affected_profiles": [
+        "FDS inventory only: Otocky/Esper Dream/Nazo no Murasame-jou when owner reopens scope"
+      ],
+      "next_decisive_check": "Inventory only. Earlier owner instructions excluded further FDS validation; no FDS launch or promotion unless that scope is reopened. Then select one actual loading-to-gameplay interval.",
+      "required_behavior": "Disk files/status/errors, writes/native progress, side routing, RAM publication and game-visible completion/interrupt timing; distinguish CPU savings from an elective faster-loading behavior change.",
+      "prior_issue": "beads-2dw.1.74",
+      "measured_additional_gain": null,
+      "execution_status": "parked-owner-exclusion",
+      "candidate_state": "owner-parked",
+      "candidate_decision_recorded": false
+    },
+    {
+      "id": "NES30",
+      "package": "conditional-services",
+      "priority": "P3",
+      "title": "Expansion-audio and complex-board event services",
+      "status": "implemented-rejected-no-established-benefit",
+      "evidence": [
+        {
+          "file": "runner/cyc/hw_mapper.c",
+          "line": 1301,
+          "symbol": "void hw_cart_cpu_clock(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_mapper.c#L1301"
+        },
+        {
+          "file": "runner/cyc/hw_mapper.c",
+          "line": 1367,
+          "symbol": "double hw_cart_audio_level(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/hw_mapper.c#L1367"
+        }
+      ],
+      "remaining": "Prepared CHR mapping service was implemented and rejected after actual MMC5 stage-one gameplay A/B. Other complex-board/expansion-audio services remain potential residuals, not a qualified win or an exhausted architecture.",
+      "affected_profiles": [
+        "Castlevania III USA MMC5 stage-one actual native gameplay; standard five boards unchanged"
+      ],
+      "next_decisive_check": "Independent decision/Beads readback, then NES31 startup candidate.",
+      "required_behavior": "Expansion PCM, board IRQ/read gating and register timing, device state and portable execution. FDS-specific work remains parked with NES29.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "actual-native-MMC5-gameplay-and-own-continuation-checked",
+      "result_file": "2026-10-31-mmc5-mapping-candidate-results.json",
+      "candidate_state": "implemented-rejected-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES31",
+      "package": "conditional-services",
+      "priority": "P3",
+      "title": "Startup, native code footprint and first-use stalls",
+      "status": "implemented-not-selected-no-established-startup-or-runtime-benefit",
+      "evidence": [
+        {
+          "file": "recompiler/src/cyc_codegen.c",
+          "line": 15,
+          "symbol": "one labeled block per ROM instruction",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../recompiler/src/cyc_codegen.c#L15"
+        },
+        {
+          "file": "runner/cyc/cyc_ramview.c",
+          "line": 134,
+          "symbol": "void cyc_ramview_power_on(void)",
+          "source_commit": "957e9902de9b91107e61bc981f2ca871c8740446",
+          "link": "../../runner/cyc/cyc_ramview.c#L134"
+        }
+      ],
+      "remaining": "Empty-service elimination was implemented and not selected after Metroid gameplay, own-continuation, nonempty cartridge contracts and startup/RSS checks. Other cold/first-use/layout costs remain residuals; no architectural exhaustion claim.",
+      "affected_profiles": [
+        "A supported title with reported/measured startup or first-use stalls"
+      ],
+      "next_decisive_check": "Independent durable decision review, then NES32 resident GPU implementation and qualification.",
+      "required_behavior": "Same ROM/content validation, working fallback, actual game start and persistent settings/saves. Longer generation and a larger binary alone do not disqualify useful built-runtime gains.",
+      "prior_issue": null,
+      "measured_additional_gain": null,
+      "execution_status": "actual-candidate-built-and-checked",
+      "result_file": "2026-10-31-empty-view-candidate-results.json",
+      "candidate_state": "implemented-not-selected-scope",
+      "candidate_decision_recorded": true
+    },
+    {
+      "id": "NES32",
+      "package": "resident-gpu-rendering",
+      "priority": "P1",
+      "title": "Resident GPU rendering from immutable jobs",
+      "status": "selected-qualified-scoped-HD-GPU",
+      "evidence": [
+        {
+          "file": "C:/Users/Matthew/Desktop/GPU-HIGH-RESOLUTION-RENDERING-GUIDE.md",
+          "sha256": "644ec4bb9efa5330351908e78e81ce9df2ebee7f71187c64f3cf19c27f8521bd",
+          "kind": "owner-directive-2026-10-30"
+        }
+      ],
+      "remaining": "First Zelda HD GPU candidate selected. General native/voxel GPU paths, smaller scanline streams, lower-end16x and desired32x/64x remain residuals; no architectural exhaustion claim.",
+      "affected_profiles": [
+        "Existing actual active Zelda HD-pack gameplay, then affected supported internal-resolution/enhanced consumers"
+      ],
+      "next_decisive_check": "Supported combined five-title regeneration/build, existing correctness/current-build restore/feature/per-game runtime gate, then owner visual handoff before merge/release.",
+      "required_behavior": "Required 16x full speed with headroom on owner PC; desired 32x/64x. Matched built-game CPU/GPU-pass timestamp/upload/memory evidence at 1x/2x/4x/current maximum. Scale-independent CPU preparation/uploads; exact native framebuffer/RAM/state hashes; load/rollback/reset/resize; bounded memory/admission; portable fallback built/run on another target. Enhanced data remains presentation-local; GPU-fed simulation requires qualified cross-vendor/netplay profile.",
+      "prior_issue": null,
+      "measured_additional_gain": {
+        "profile": "Zelda Remastered2x",
+        "median_cpu_reduction_percent": 11.71428571428571,
+        "matched_pairs_faster": 5,
+        "pairs": 5,
+        "true16x_fps": [
+          108.30183765493899,
+          93.73941037600116,
+          93.24492864528068
+        ]
+      },
+      "execution_status": "implemented-and-scoped-HD-GPU-qualified",
+      "candidate_state": "selected-qualified-scope",
+      "candidate_decision_recorded": true,
+      "result_file": "2026-10-31-resident-gpu-results.json"
+    }
+  ],
+  "execution": {
+    "issue": "beads-2dw.1.110",
+    "branch": "perf/final-native-campaign-20261031",
+    "base": "fc0bf3fa46a710464960c0a1f2d3b83b4d345600",
+    "status": "owner-approved-merged-released",
+    "evidence_root": "G:\\Temp\\Codex\\nesrecomp\\pipeline-burndown-20261028",
+    "checkpoint": "2026-10-28-pipeline-progress.md",
+    "first_selection": "Native stable-interval CPU/memory/PPU/APU service; whole-goal scope remains NES01-NES31",
+    "retained_implementations": [],
+    "new_performance_results": [],
+    "owner_handoff_ready": true,
+    "phase": "closed-out-fds-parked",
+    "scope_extension": "31 actual candidate decisions complete; final combined gate and owner approval PASS; six releases merged/published/delivered. NES29 owner-parked.",
+    "final_handoff": "2026-10-31-final-campaign-handoff.json",
+    "owner_visual_approved": true
+  },
+  "execution_summary": {
+    "evaluated_decisions": 31,
+    "partial_ids": [],
+    "parked_ids": [
+      "NES29"
+    ],
+    "other_unresolved": 0,
+    "note": "31 scoped decisions:18 overlapping selections+13 prototype dispositions. Owner approved all five titles; approved batch merged and six releases delivered. NES29/FDS owner-parked; no additive gain or exhaustion claim.",
+    "candidate_decision_areas": 31,
+    "scoped_selection_areas": 18,
+    "prototype_disposition_areas": 13,
+    "prepared_or_deferred_areas": 0,
+    "deferred_ids": [],
+    "total_areas": 32,
+    "open_ids": [],
+    "new_unimplemented_ids": []
+  }
+}
