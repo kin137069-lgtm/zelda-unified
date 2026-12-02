@@ -234,12 +234,15 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
             BOOL ok = tmc_extract(dest.UTF8String, cache.UTF8String,
                                   TMCImportProgressTrampoline, (__bridge void *)progressBlock,
                                   extractErr, sizeof(extractErr));
+            // C arrays cannot be captured by ObjC blocks: convert the
+            // error buffer to an NSString on this queue first.
+            NSString *extractErrStr = @(extractErr);
             dispatch_async(dispatch_get_main_queue(), ^{
                 GameImportViewController *strongSelf = weakSelf;
                 if (strongSelf == nil)
                     return;
                 if (!ok)
-                    [strongSelf showError:@(extractErr) title:@"Extraction failed"];
+                    [strongSelf showError:extractErrStr title:@"Extraction failed"];
                 [strongSelf refreshStatus];
             });
         });
