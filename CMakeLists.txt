@@ -280,6 +280,14 @@ target_include_directories(ZeldaUnified PRIVATE
 target_link_libraries(ZeldaUnified PRIVATE
   zelda3
   tmc_port
+  # Plain entries (below) create the target dependency edge so the
+  # Xcode generator actually builds these libraries. $<TARGET_FILE:>
+  # inside a link-option string does NOT create that edge — Xcode
+  # never scheduled them and the link failed on the missing .a files
+  # (the Makefile/Ninja generators honour the genex, which is why
+  # the Linux host-test configure checks passed and masked this).
+  tmc_game
+  tmc_data
   # Every object of the TMC game and its data, referenced or not
   # (the data's sections are found by name, not by symbol).
   "-Wl,-force_load,$<TARGET_FILE:tmc_game>"
