@@ -6,6 +6,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// The overlay is Objective-C++ (.mm), the icon file is Objective-C
+// (.m): these C functions need C linkage on both sides, or the
+// linker cannot find them.
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef NS_ENUM(NSInteger, ZELDAButtonIcon) {
     ZELDAButtonIconNone = 0,  // no picture: the letter title shows
     ZELDAButtonIconSword,     // the sword button (B in the sword games)
@@ -22,6 +29,10 @@ ZELDAButtonIcon ZELDAButtonIconForGameButton(NSString *gameId, uint32_t mask);
 // VoiceOver / editor label for an icon button ("Sword", "Use item",
 // "Pause"). Empty string for ZELDAButtonIconNone.
 NSString *ZELDAButtonIconAccessibilityLabel(ZELDAButtonIcon icon);
+
+#ifdef __cplusplus
+}
+#endif
 
 // A view that draws one icon in white, scaled to its bounds. Purely
 // visual: it never takes touches.
