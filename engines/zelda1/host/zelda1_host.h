@@ -30,6 +30,18 @@
 extern "C" {
 #endif
 
+/* The zelda1 target builds with -fvisibility=hidden (symbol-collision
+ * hygiene — see phase4-notes.md §6). The launcher calls these entry
+ * points, so they need default visibility, exactly like
+ * ZELDA_ALTTP_EXPORT in the ALTTP host: without it the symbols are
+ * local, the build still succeeds, but CI's `nm -gU` entry-point
+ * check cannot see them (run 46822190652 failed on exactly that). */
+#if defined(__GNUC__)
+#define ZELDA1_EXPORT __attribute__((visibility("default")))
+#else
+#define ZELDA1_EXPORT
+#endif
+
 #define ZELDA1_FRAME_WIDTH 256
 #define ZELDA1_FRAME_HEIGHT 240
 #define ZELDA1_AUDIO_RATE 44100
@@ -54,12 +66,12 @@ extern const char *const ZELDA1_PRG_SHA1_HEX;
 /* Validate a candidate ROM file. Accepts the headered 131,088-byte
  * iNES file or the bare 131,072-byte body. False for anything else
  * (wrong size, wrong header, wrong PRG CRC, wrong PRG SHA-1). */
-bool zelda1_validate_rom(const char *path);
+ZELDA1_EXPORT bool zelda1_validate_rom(const char *path);
 
 /* Start the engine from a validated ROM file. save_path is where the
  * battery SRAM lives (created on first save); pass NULL for no saves.
  * The ROM bytes are copied in at start; the file need not stay open. */
-bool zelda1_start(const char *rom_path, const char *save_path);
+ZELDA1_EXPORT bool zelda1_start(const char *rom_path, const char *save_path);
 
 /* Step the paced number of frames for one display tick (0, 1 or 2),
  * with the given pad byte held for every stepped frame, and present
@@ -67,27 +79,27 @@ bool zelda1_start(const char *rom_path, const char *save_path);
  * audio produced by the stepped frames is drained into the glue
  * FIFO. No-op (black frame) when not running; when paused, presents
  * the frozen frame without stepping. */
-void zelda1_step(uint8_t pad_byte, uint8_t *pixels, size_t pitch);
+ZELDA1_EXPORT void zelda1_step(uint8_t pad_byte, uint8_t *pixels, size_t pitch);
 
 /* Pull `frames` stereo (interleaved L/R, duplicated mono) samples
  * from the glue FIFO. Pads with the last sample on underrun, silence
  * when not running or nothing has played yet. */
-void zelda1_render_audio(int16_t *out, size_t frames);
+ZELDA1_EXPORT void zelda1_render_audio(int16_t *out, size_t frames);
 
-void zelda1_set_paused(bool paused);
+ZELDA1_EXPORT void zelda1_set_paused(bool paused);
 
 /* Write the battery SRAM atomically (temp file + rename). True when
  * there is nothing to save or the write succeeded. */
-bool zelda1_save_sram(void);
+ZELDA1_EXPORT bool zelda1_save_sram(void);
 
 /* Back to the title screen, keeping SRAM (cyc_power_on preserves the
  * committed NVRAM). */
-void zelda1_reset(void);
+ZELDA1_EXPORT void zelda1_reset(void);
 
 /* Save SRAM and park the engine. A later start re-loads the ROM. */
-void zelda1_stop(void);
+ZELDA1_EXPORT void zelda1_stop(void);
 
-bool zelda1_is_running(void);
+ZELDA1_EXPORT bool zelda1_is_running(void);
 
 #ifdef __cplusplus
 }
