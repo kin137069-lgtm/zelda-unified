@@ -187,7 +187,7 @@ static NSString *const kCellReuseId = @"ZELDAGameCell";
         case ZELDAGameStatusNotInstalled: {
             UIAlertController *alert = [UIAlertController
                 alertControllerWithTitle:game.title
-                                 message:@"This game is not in the app yet — it comes in a later phase. Only A Link to the Past is playable in this build."
+                                 message:@"This game is not in the app yet — it comes in a later phase. Only A Link to the Past and Zelda II are playable in this build."
                           preferredStyle:UIAlertControllerStyleAlert];
             [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
             [self presentViewController:alert animated:YES completion:nil];
