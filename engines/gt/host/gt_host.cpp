@@ -395,17 +395,26 @@ int gt_step(uint32_t shared_mask, uint8_t* bgra, size_t pitch,
         return -1;
     };
 
-    // One frame, with this tick's keys (the batched step applies the
-    // KEYINPUT before stepping, so the guest reads it for this frame).
+    // One frame, with this tick's keys. NOTE: this must be
+    // "run_frames", NOT "step": the TCP server's "step" handler
+    // (tcp_debug_server.cpp) calls ctx.step() once and NEVER reads
+    // the "keyinput" field, so keys sent with "step" are silently
+    // dropped and the game reads KEYINPUT=0x03FF (nothing pressed)
+    // forever — the game sits in attract mode and no menu navigation
+    // ever happens (found 2026-12-02 via the GT3 host test: its save
+    // check failed because the garage SAVE menu was never reached).
+    // The "run_frames" handler writes KEYINPUT via set_keyinput
+    // first, then steps N frames; with n=1 it is exactly one frame
+    // with this tick's keys. Same reply shape (ok + frame).
     const uint16_t keyinput = shared_to_keyinput(shared_mask);
     std::string reply;
     {
         char cmd[96];
         std::snprintf(cmd, sizeof(cmd),
-                      "{\"cmd\":\"step\",\"n\":1,\"keyinput\":%u}",
+                      "{\"cmd\":\"run_frames\",\"n\":1,\"keyinput\":%u}",
                       static_cast<unsigned>(keyinput));
         if (!tcp_cmd(s, cmd, &reply) || !json_ok(reply))
-            return fail("Lost connection to the game thread (step).");
+            return fail("Lost connection to the game thread (run_frames).");
     }
     uint64_t server_frame = 0;
     if (json_u64(reply, "frame", &server_frame)) {

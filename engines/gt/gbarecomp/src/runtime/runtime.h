@@ -87,6 +87,19 @@ struct RunOptions {
                                             const char** error) = nullptr;
     const ModNativeProgramProfile* mod_native_programs = nullptr;
     std::size_t mod_native_program_count = 0;
+    // Direct native-program selection (Zelda Unified addition — Patch 6).
+    // run_game() clears any pre-installed selection at entry, so a
+    // multi-game host cannot select by calling
+    // runtime_select_native_program() before run_game(); the only
+    // upstream selection path is the mods catalog (mod_native_programs),
+    // which needs the mods runtime + a package catalog. A first-party
+    // second game in the same executable (GT Advance 3, generated with
+    // --output-prefix gt3_) is not a mod: the host sets this to its
+    // program descriptor and run_game() installs it after ROM
+    // verification, next to the catalog selection below. Null keeps the
+    // stock (unprefixed) program. Must not be combined with a catalog
+    // selection — if both fire, the run fails loudly.
+    const RuntimeNativeProgram* select_native_program = nullptr;
     // Make a view feature authoritative over legacy TOML, CLI, and environment
     // inputs, including its fixed/initial width request. Games with unrelated
     // catalogs leave this false.

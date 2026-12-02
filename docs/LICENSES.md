@@ -3,7 +3,7 @@
 This app is for the user's own devices only and must stay private.
 See the per-component notes below.
 
-## Engines (phases 1–5, 7–8)
+## Engines (phases 1–5, 7–9)
 
 | Component | Licence | Notes |
 |---|---|---|
@@ -16,6 +16,7 @@ See the per-component notes below.
 | The Legend of Zelda — framework `mstan/nesrecomp` @ `41a3354` | **PolyForm Noncommercial 1.0.0** (+ `PERMISSIONS.md` additional grant) | Same terms as the game repo. |
 | SDL2 2.30.11 | **zlib** | Permissive; used audio-only. |
 | GT Advance 2 — `mstan/gbarecomp` @ `75540b2` | **PolyForm Noncommercial 1.0.0** (see `engines/gt/gbarecomp/LICENSE`) | Private personal use is a permitted purpose; no commercial use, no sublicensing. The app stays private. Covers the framework code, not the game data — the ROM and the generated code must never be redistributed or committed. The mGBA-derived BIOS/solar code in the framework is MPL-2.0 (see the framework's `third_party/README.md`); the oracle that uses it is not shipped. |
+| GT Advance 3 — `mstan/gbarecomp` @ `75540b2` (same framework, second generated program) | **PolyForm Noncommercial 1.0.0** (see `engines/gt/gbarecomp/LICENSE`) | Same terms as GT Advance 2. The generated GT3 code (private data repo, `gt3/`, `--output-prefix gt3_`) must never be redistributed or committed. Beta: only Beginner's Class, first race, Straight course verified. |
 
 ## Shared controls
 

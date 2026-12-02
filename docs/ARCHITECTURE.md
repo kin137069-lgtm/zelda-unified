@@ -434,15 +434,18 @@ ways:
   third AVAudioEngine node at 65,536 Hz beside ALTTP's 44.1 kHz and
   EarthBound's 32 kHz nodes (the engine is rebuilt when the rate
   changes).
-- **The vendored framework is patched, not pristine.** Five small
+- **The vendored framework is patched, not pristine.** Six small
   patches (see `engines/gt/patches/README.md`): `StackedThread` (an
   explicitly-sized thread — iOS secondary threads default to 512 KiB,
   the guest needs the framework's 256 MiB mobile reservation),
   the stack guard on Apple (Linux-only upstream), the TCP game
   thread on the mobile reservation, a `flush_save` TCP command
   (the TCP path otherwise flushes the battery save only on exit),
-  and a no-`system()` stub for the overlay compiler on Apple (the
-  iOS SDK bans `system()` outright).
+  a no-`system()` stub for the overlay compiler on Apple (the
+  iOS SDK bans `system()` outright), and direct native-program
+  selection (Patch 6 — lets a second generated program in the same
+  executable be selected per run; added for GT Advance 3, see
+  Phase 9).
   The mGBA oracle (`third_party/mgba`) is not vendored — it was
   spike-only.
 - **Stop-on-quit lifecycle, EarthBound-style.** `run_game()` cannot
@@ -473,6 +476,56 @@ racing) with no misses, but the EEPROM leg-completion save was never
 demonstrated — in every spike path the car never finished leg 1, so
 the game never wrote its EEPROM and no `.sav` ever appeared. A save
 round-trip test needs a longer drive and is still open. Phase 8
+ships as a beta.
+
+## Phase 9 — GT Advance 3 (mstan/gbarecomp @ 75540b2, second program)
+
+GT Advance 3: Pro Concept Racing (GBA, 2002) joins the app on branch
+`phase-9-gt3`, on the same framework as Phase 8 — same TCP seam, same
+driving layout, same stop-on-quit lifecycle, same `gt3_*` host shape.
+It differs in one structural way: it is a SECOND generated native
+program in the same executable, and GT2's and GT3's generated code
+define the same symbols unprefixed (838 colliding symbols:
+`kDispatchTable`, `kDispatchTableLen`, `gf_*`).
+
+- **Prefixed generation.** GT3 is generated with
+  `--output-prefix gt3_` (symbols `gt3_gf_*`,
+  `gt3_kDispatchTable`, descriptor `gt3_kNativeProgram`; no
+  auto-registration static initializers). GT2 stays the stock
+  unprefixed program. Regeneration verified byte-equivalent to the
+  final spike generation modulo the prefix (7,928 functions, 359 RAM
+  templates, 58,730-entry dispatch table).
+- **Direct program selection (Patch 6).** A minimal vendored-framework
+  addition: `RunOptions::select_native_program`, installed by
+  `run_game()` after ROM verification. The mods catalog was ruled out
+  — it needs the mods runtime plus a package catalog on disk, and on
+  iOS the executable dir is the read-only signed bundle. A
+  pre-installed selection cannot work either: `run_game()` clears any
+  selection at entry (which is also what protects GT2 from a stale GT3
+  selection in the same process). Validation is loud: a missing/empty
+  dispatch table fails the run. See `engines/gt/patches/README.md`
+  and `~/workspace/zelda-unified/phase9-notes.md`.
+- **The symbol map is published but not built in.**
+  `gt3_symbol_map.cpp` ships in the private data repo for offline
+  PC → name resolution, but linking it would register into the
+  runtime's single global cart map (last-wins) and make GT2's debug
+  PCs resolve against GT3 names. GT2 keeps its correct map; GT3
+  degrades to raw PCs.
+- **What differs in the game itself.** The save is EEPROM 4 Kbit
+  (512 B, `Documents/gt3/gt3.sav`) — and unlike GT2, the save
+  round-trip IS proven (garage SAVE menu writes it, reload shows the
+  cleared-stage dot persisting). Controls are the same shared driving
+  layout, but GT3 defines NO button chords (no nitro, no handbrake —
+  GT2 rally mechanics); drifting is brake-tap + steer, Select does
+  nothing in-game. Audio renders at 65,536 Hz like GT2.
+
+Completeness is bounded, not certified: the spike drove the full path
+(boot → title → MODE SELECT → CLASS → GARAGE → RACE → live 3D race →
+RESULTS PASSED) with `FULLY_STATIC`, 0 dispatch misses, on both the
+16,000-frame race path and the 19,000-frame save path, and the frame
+differential (static vs interpreter bridge) matched 7/7 sampled
+frames — but only Beginner's Class, first race, Straight course are
+verified; later classes/courses and other modes are not. Phase 9
 ships as a beta.
 
 ## v0.1.7 — bundled ROMs, EarthBound save, racing controls, startup animation
