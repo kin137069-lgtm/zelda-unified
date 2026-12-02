@@ -1,0 +1,2719 @@
+# GT Advance 2 - Rally Racing (USA) — gbarecomp per-binary config.
+# ROM verified 2026-12-02: 8,388,608 B, CRC32 f335db88,
+# SHA-1 7a7c2a76bc5c7995b5186d90c5fdd7bc303f0e85,
+# MD5 c0b296efea186b82f921cf0e9a6a6ef4, code AGWE.
+# Private spike config — the ROM is never in git/CI.
+
+[program]
+name = "GT Advance 2 - Rally Racing"
+id = "gt_advance_2"
+load_address = 0x08000000
+size = 0x00800000
+entry_pc = 0x08000000
+
+[identity]
+sha1 = "7a7c2a76bc5c7995b5186d90c5fdd7bc303f0e85"
+md5 = "c0b296efea186b82f921cf0e9a6a6ef4"
+
+# Self-heal round 1 (2026-12-02): the first headless run (60 frames) hit 3
+# dispatch misses. Human-reviewed from recomp_master_misses_AGWE.toml.frag:
+# - 0x0800087C thumb: genuine Thumb function (push {lr}; calls 0x08004BC0).
+# - 0x08004BC0 thumb: genuine Thumb function (push {lr}; the frag proposed
+#   0x08004BCA ARM, but that is the BL instruction INSIDE this function —
+#   a mid-function Thumb address, not an ARM entry. Seeding it as ARM would
+#   decode Thumb bytes as ARM (junk). The genuine entry is 0x08004BC0.
+# - 0x08020FD8 thumb: genuine Thumb function (small memzero-style routine).
+
+[[extra_func]]
+addr = 0x0800087C
+mode = "thumb"
+note = "self-heal round 1: missed function, bridged x2 in first 60-frame run"
+
+[[extra_func]]
+addr = 0x08004BC0
+mode = "thumb"
+note = "self-heal round 1: frag proposed 0x08004BCA arm (mid-function BL); genuine entry is this Thumb function"
+
+[[extra_func]]
+addr = 0x08020FD8
+mode = "thumb"
+note = "self-heal round 1: missed function, bridged x4 in first 60-frame run"
+
+# Self-heal round 2 (2026-12-02): 600-frame run hit 67 dispatch misses.
+# All merged as [[extra_func]] per the frag (the jump-table clusters
+# are case targets; spot-checks show most are genuine prologues
+# (push {..,lr}); a few are case/continuation targets the finder
+# will decode from that PC onward. Sized [[jump_table]] entries
+# are the follow-up if coverage still stalls.
+
+[[extra_func]]
+addr = 0x0800058A
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08000594
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800059E
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08000606
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800060E
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08000612
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08003C34
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08003C68
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08003C9C
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08003CFC
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08003DFC
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08004128
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08004144
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08004150
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800415C
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08004168
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08004278
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800450C
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x080045E0
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x080045E8
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08006DB0
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x080092C6
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800930C
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08009338
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x08009370
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A238
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A2BA
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A2C6
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A2EE
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A2F2
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A2FA
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A30C
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A314
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A36E
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A378
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A430
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A452
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A45C
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A460
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A8F4
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A916
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A938
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A94A
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A950
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A954
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800A958
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800DF3C
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800DF58
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800DF78
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800DFA0
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800DFA4
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0800DFA8
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801AF3C
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801AF58
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801AF78
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801AFA0
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801AFA4
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801AFA8
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801AFAC
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801AFC8
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801AFE8
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801B00C
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801B010
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801B014
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x0801C0B0
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x080232BE
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+[[extra_func]]
+addr = 0x080232D2
+mode = "thumb"
+note = "self-heal round 2: 600-frame run"
+
+# Self-heal round 3 (2026-12-02): round-2 run left 2 misses (both bridged
+# once, already healed to native during the run).
+[[extra_func]]
+addr = 0x08009374
+mode = "thumb"
+note = "self-heal round 3: 600-frame run, bridged x1"
+
+[[extra_func]]
+addr = 0x08009390
+mode = "thumb"
+note = "self-heal round 3: 600-frame run, bridged x1"
+
+# Self-heal round 4 (2026-12-02): strict-static run aborted on 0x0800A274.
+# It was in the round-1 headless frag but NOT in the TCP-session frag the
+# round-2 merge parsed (rare path: bridged x1 in round 1, not reached in
+# round 2 or the TCP session) — so it never got merged. Genuine function
+# (push {r4,r5,r6,lr} prologue).
+[[extra_func]]
+addr = 0x0800A274
+mode = "thumb"
+note = "self-heal round 4: strict-static abort, rare path missed by round-2 merge"
+
+# Self-heal round 5 (2026-12-02): strict-static kept aborting on rare
+# paths that were in the round-1 headless frag but NOT in the TCP-session
+# frag the round-2 merge parsed. Recovered from log600.txt (round-1 run)
+# and merged in one go instead of one abort at a time.
+
+[[extra_func]]
+addr = 0x080092BC
+mode = "thumb"
+note = "self-heal round 5: round-1 miss, missed by round-2 merge"
+
+[[extra_func]]
+addr = 0x0800A29A
+mode = "thumb"
+note = "self-heal round 5: round-1 miss, missed by round-2 merge"
+
+[[extra_func]]
+addr = 0x0800A2E4
+mode = "thumb"
+note = "self-heal round 5: round-1 miss, missed by round-2 merge"
+
+[[extra_func]]
+addr = 0x0800A364
+mode = "thumb"
+note = "self-heal round 5: round-1 miss, missed by round-2 merge"
+
+[[extra_func]]
+addr = 0x0800A428
+mode = "thumb"
+note = "self-heal round 5: round-1 miss, missed by round-2 merge"
+
+[[extra_func]]
+addr = 0x0800A44C
+mode = "thumb"
+note = "self-heal round 5: round-1 miss, missed by round-2 merge"
+
+[[extra_func]]
+addr = 0x0800A8EC
+mode = "thumb"
+note = "self-heal round 5: round-1 miss, missed by round-2 merge"
+
+[[extra_func]]
+addr = 0x0800A908
+mode = "thumb"
+note = "self-heal round 5: round-1 miss, missed by round-2 merge"
+
+[[extra_func]]
+addr = 0x0800A928
+mode = "thumb"
+note = "self-heal round 5: round-1 miss, missed by round-2 merge"
+
+[[extra_func]]
+addr = 0x08023298
+mode = "thumb"
+note = "self-heal round 5: round-1 miss, missed by round-2 merge"
+
+# Self-heal round 6 (2026-12-02): GO RACE run hit 78 misses incl. the
+# race-start function 0x0800D2B8 (push {lr}; calls 0x8001184/0x80011e8/
+# 0x8001178). The bridge for it died on an interpreter Undefined at
+# 0x0800BB27 (a BL inside a function the bridge was executing) —
+# seeding the race-start code natively avoids the bridge entirely.
+
+[[extra_func]]
+addr = 0x08002238
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x080025EE
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08003E18
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08004BB6
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08004DC0
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08005064
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x080074BC
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800772A
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800A73E
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800A756
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800A76A
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800A774
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800A780
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800A9E8
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800AA0E
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800AA7A
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800AA88
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800AAD8
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800AB38
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800AB7C
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800AB94
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800AC40
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800ACD4
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800ACDA
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800B874
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800B87E
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800B888
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800B89A
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800B8A8
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800B902
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800D2B8
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800D824
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800EB02
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800ECA0
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800ED9C
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800EE2C
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800EFDC
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800EFFC
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800F834
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800F8A0
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800FC6C
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800FD14
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800FDC0
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0800FF04
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08010930
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x080109B0
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08010E08
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08010FB0
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08010FEC
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08011148
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x080114A8
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08011514
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08011A40
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08011B10
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08012020
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08012194
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0801CF54
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0801CF5C
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0801CF60
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0801CFD8
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08021254
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08021278
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x080212A0
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x080212B8
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08021376
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0802137E
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x080213AC
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x080213E4
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x08021404
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+[[extra_func]]
+addr = 0x0802141E
+mode = "thumb"
+note = "self-heal round 6: GO RACE run"
+
+# Self-heal round 7 (2026-12-02): union of the input7b (GO RACE, 26)
+# and input8 (driving, 217) frags — the race engine's code. The car
+# drove (47 s, 35 MPH, wrong-way detection live); the race code is
+# mostly uncompiled so far (109M interpreted insns in the drive run).
+
+[[extra_func]]
+addr = 0x08006390
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800AA74
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800AFBC
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800C3A4
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800C814
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800CA5E
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800D40C
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800D450
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800D464
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800D48C
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800D4C6
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800D568
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800D572
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0800D580
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801D15C
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801D1AC
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801D1BC
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801D1D0
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801D1E0
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801D1E6
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801DC28
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801DC34
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801DDC0
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801DDD6
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801E1C4
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x0801E1D4
+mode = "thumb"
+note = "self-heal round 7: input7b run"
+
+[[extra_func]]
+addr = 0x08000AE8
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08000AFC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08000B0A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800127C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001324
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800133C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001344
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001354
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001368
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800145E
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001488
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001708
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080017A8
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080017C8
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080017CC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080017E6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080017F6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001816
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800182E
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001838
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001858
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001874
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001E52
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001E88
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001E8C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08001EBA
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08002012
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080029A0
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080029C6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080029D0
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08002A24
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08002C64
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08002C86
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08002E70
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08002E7C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080032C8
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08005484
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08005DFC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08005E1C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08006390
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080063B0
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007594
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080075AC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080075B0
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080075CE
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800792C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080079A0
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080079AC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007C58
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007DB0
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007DB6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007DC2
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007DC8
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007DD2
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007DE8
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007E0C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007E32
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007E4A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007E70
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007E88
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007EB0
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007ECC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007ED2
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007EDE
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007EE4
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007EEE
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007F02
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007F26
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007F4C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007F64
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007F8A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08007FA2
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008158
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008160
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800817A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008186
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008194
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080081A6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080081C4
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800840C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008412
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080084AC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080084CC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080084D6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080084DE
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080084E6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008506
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008516
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008520
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008548
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008598
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080085A8
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080085CA
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008C18
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008C32
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008C3A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08008CE6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800ADAC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800ADDC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800ADF2
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800AE00
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800AEB0
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800AEB6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800AEFC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800AF7C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800AFAC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800AFB4
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800AFBC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B084
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B0B6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B102
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B116
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B11E
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B140
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B142
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B150
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B18A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B1E6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B412
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B420
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800B4C4
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800C3A4
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800C3B8
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800C596
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800C5DA
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800C614
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800C690
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800C6D0
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800C7C4
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800CA68
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800CA6C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800CA72
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800CA7A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800CA7E
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800CA82
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800CCD4
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D11C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D138
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D25C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D2A2
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D2A6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D2B2
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D408
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D450
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D45A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D4C6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D536
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D552
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D55E
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D580
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D588
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D5A4
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D5AC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D5B2
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D5CA
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D5CE
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D62A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D646
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D656
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D68E
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D692
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D696
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D7F8
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800D814
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800DC00
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800DE98
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800DEA8
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0800DF26
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D004
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D020
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D022
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D130
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D142
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D146
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D15A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D15C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D166
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D19A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D1BC
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D1C2
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801D1E6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DC34
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DC54
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DC60
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DC6C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DC78
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DC8A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DC9A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DDD6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DDE0
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DDE6
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DDF0
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DDFE
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DE0A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DE0E
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DE30
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DE44
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DE4A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DE50
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DE74
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DE86
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801DE9A
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801E0BE
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801E1D4
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801E1E2
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0801FE14
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0802020C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08020264
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08020296
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0802029C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080202BE
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080202E2
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080202E8
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x080202FA
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x0802030C
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08020312
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+[[extra_func]]
+addr = 0x08020318
+mode = "thumb"
+note = "self-heal round 7: input8 run"
+
+# Self-heal round 8 (2026-12-02): clean-drive run (gas only, 7000 frames)
+# left 4 misses; the car raced 64 s (38 MPH, still 12/12, leg not finished).
+
+[[extra_func]]
+addr = 0x08002270
+mode = "thumb"
+note = "self-heal round 8: clean-drive run"
+
+[[extra_func]]
+addr = 0x080022A0
+mode = "thumb"
+note = "self-heal round 8: clean-drive run"
+
+[[extra_func]]
+addr = 0x0801EF08
+mode = "thumb"
+note = "self-heal round 8: clean-drive run"
+
+[[extra_func]]
+addr = 0x080213C0
+mode = "thumb"
+note = "self-heal round 8: clean-drive run"
+
+# Self-heal round 9 (2026-12-02): final strict run aborted on 0x0800A630
+# (title-screen code, seen in the input1 frag but never merged — the
+# per-run frags are path/timing-dependent, so this round merges the
+# UNION of every miss ever observed across all frags, not just the
+# last run. After this, the strict gate must pass the full script.
+
+[[extra_func]]
+addr = 0x08004718
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08004734
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08004B98
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08006BD0
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08006D34
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08006D3C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08006D42
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08006D46
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08006D54
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08007230
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08007244
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800724A
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800730C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08007314
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800731C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08007324
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08007340
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08007346
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08007354
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800735E
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800749C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x080074B8
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x080076F4
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08007714
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08007718
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A630
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A642
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A656
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A662
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A67C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A686
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A68A
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A692
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A69C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A6A4
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A6AC
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A6B4
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A6BE
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A6D6
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A6E4
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A6EE
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A6F4
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A6F8
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A728
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A72C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A738
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A740
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A746
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A750
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A752
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A764
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A770
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A786
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A78C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A792
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A796
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A79A
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A79E
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A7A4
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A7AA
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A7AE
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A7B4
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A7B8
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A7BE
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A7C2
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A7C6
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A95C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A96A
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A970
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A980
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A98A
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A99C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A9A4
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A9B0
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A9C0
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A9D6
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A9DC
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800A9F0
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AA00
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AA04
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AA08
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AA10
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AA16
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AA1C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AA24
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AA46
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800ABD0
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800ABDA
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800ABF6
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AC04
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AC08
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AC10
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AC3A
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AC4E
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AC54
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AC84
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800ACAE
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800ACB0
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800ACCA
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800ACE8
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800ACF8
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800ACFC
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input1_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AD7E
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input2_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AD84
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800AD90
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800EA8C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0800EAF8
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08021230
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08021294
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x080212C0
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x080212DC
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x080212EE
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0802132C
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08021332
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08021340
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08021346
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08021354
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0802136E
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08021384
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input3_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0802138A
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x080213D4
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x080213DA
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x080213E8
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x080213EE
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x080213F4
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x080213FA
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08021408
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input4_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x0802140E
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08021FAC
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08021FB4
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input5_misses.toml.frag"
+
+[[extra_func]]
+addr = 0x08021FD8
+mode = "thumb"
+note = "self-heal round 9: union merge, first seen in input6_misses.toml.frag"

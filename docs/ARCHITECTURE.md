@@ -398,3 +398,79 @@ Completeness is bounded, not certified: a 26,097-frame US audit
 replay and a 12,000-frame new-game replay reaching Ness's bedroom
 match bsnes pixel-for-pixel, but two upstream test results are
 unresolved and no full playthrough exists. Phase 7 ships as a beta.
+## Phase 8 — GT Advance 2 (mstan/gbarecomp @ 75540b2)
+
+GT Advance 2: Rally Racing (GBA, 2002) joins the app alongside ALTTP,
+Zelda II, Minish Cap and EarthBound, on branch `phase-8-gt`. The shape
+is the same (one engine static library + the `gt_*` C API in
+`engines/gt/host/`), but the engine and its lifecycle differ in five
+ways:
+
+- **Static recompilation, not an emulator.** The game is recompiled
+  to ARM64 ahead of time by mstan/gbarecomp (5,674 generated
+  functions, `FULLY_STATIC`, 0 dispatch misses over the 7,000-frame
+  spike) and runs as native code; the GBA hardware around it (bus,
+  PPU, audio, input, EEPROM save) is the framework runtime. No JIT,
+  no interpreter of ROM bytes at runtime. Strict-static is the iOS
+  gate: `gt_start()` sets `GBARECOMP_STRICT_STATIC=1` and
+  `GBARECOMP_SELFHEAL_RECOMPILE=0`, and the configure default for
+  self-heal is off too — a device has no toolchain to recompile with,
+  so a dispatch miss aborts loudly, never silently bridges.
+- **Host-stepped over the runtime's TCP debug seam.** The game core
+  runs on its own thread inside `gbarecomp::run_game()` (headless,
+  `--tcp 19842` on loopback), and `gt_host` drives it with the TCP
+  debug server's `step` / `screenshot` / `audio_samples` commands —
+  one `step` round trip per display tick, carrying that frame's
+  KEYINPUT, then the 240×160 RGB24 framebuffer (uploaded BGRA8 into
+  the shared Metal view, alpha forced to 0xFF) and the mono audio
+  drain. There is no SDL window and no SDL event loop; the framework
+  builds its headless stub (SDL2 is a soft dependency, pinned off
+  at configure so a host SDL2 on the build machine can never leak
+  into the iOS link). Audio is **mono at 65,536 Hz** — the guest
+  mixer rate once the game's sound engine starts (32,768 Hz during
+  boot; the host renders at 65,536 Hz and the ring's last-sample
+  hold absorbs the early difference) — duplicated to stereo by the
+  host, so the host runs a
+  third AVAudioEngine node at 65,536 Hz beside ALTTP's 44.1 kHz and
+  EarthBound's 32 kHz nodes (the engine is rebuilt when the rate
+  changes).
+- **The vendored framework is patched, not pristine.** Five small
+  patches (see `engines/gt/patches/README.md`): `StackedThread` (an
+  explicitly-sized thread — iOS secondary threads default to 512 KiB,
+  the guest needs the framework's 256 MiB mobile reservation),
+  the stack guard on Apple (Linux-only upstream), the TCP game
+  thread on the mobile reservation, a `flush_save` TCP command
+  (the TCP path otherwise flushes the battery save only on exit),
+  and a no-`system()` stub for the overlay compiler on Apple (the
+  iOS SDK bans `system()` outright).
+  The mGBA oracle (`third_party/mgba`) is not vendored — it was
+  spike-only.
+- **Stop-on-quit lifecycle, EarthBound-style.** `run_game()` cannot
+  be restarted in-process once it returns, so `gt_stop()` quits the
+  server (which flushes the EEPROM save), closes the socket and
+  joins the server thread with a 5 s bound (then detaches, loudly,
+  rather than hanging the UI on a wedged game thread). Quitting to
+  the picker and relaunching starts fresh from the kept ROM + save,
+  back at the title screen. Pause is not stepping (the guest's
+  timing is driven by step calls, so not stepping freezes it
+  exactly); backgrounding calls `gt_save()`.
+- **Driving layout, GBA set.** D-pad steers, A accelerates, B
+  brakes/reverses, L shifts down, R shifts up, Start pauses, Select
+  changes view. The chords need no special handling — the overlay
+  holds all pressed buttons in the mask at once (A+B nitro, L+R
+  handbrake, L+R+A emergency brake). The save is EEPROM (8 KB,
+  `Documents/gt2/gt2.sav`, atomic temp+rename by the runtime), not
+  SRAM. The ROM is hash-gated at import (8,388,608 bytes, SHA-1
+  `7a7c2a76…`, the USA dump only) and re-verified by the runtime at
+  boot; the generated code comes from the private data repo
+  (`gt2/`, fetched by the workflow before configure), never from
+  git or CI.
+
+Completeness is bounded, not certified: the spike proved the boot
+path framebuffer byte-identical to the mGBA oracle and drove 7,000
+frames (boot → title → menu → Round 1 Australia → garage → 64 s of
+racing) with no misses, but the EEPROM leg-completion save was never
+demonstrated — in every spike path the car never finished leg 1, so
+the game never wrote its EEPROM and no `.sav` ever appeared. A save
+round-trip test needs a longer drive and is still open. Phase 8
+ships as a beta.

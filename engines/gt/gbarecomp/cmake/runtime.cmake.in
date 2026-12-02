@@ -1,0 +1,87 @@
+# runtime.cmake — included by game repos (e.g. MinishCapRecomp).
+#
+# Configured by gbarecomp's top-level CMakeLists into the build directory.
+# Game CMakeLists do:
+#
+#   set(GBARECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../gbarecomp"
+#       CACHE PATH "Path to gbarecomp core")
+#   include("${GBARECOMP_ROOT}/build/runtime.cmake")
+#   gbarecomp_add_runtime_target(my-game
+#       GAME_GENERATED_C "${CMAKE_CURRENT_SOURCE_DIR}/generated/foo.c"
+#       DEBUG_PORT 19842
+#       WINDOW_TITLE "MyGameRecomp"
+#       DEFAULT_GAME_CONFIG_PATH "game.toml"
+#   )
+#
+# This file is intentionally minimal until the runtime stabilizes — game
+# repos add custom build steps directly until then.
+
+set(GBARECOMP_CORE_DIR "@CMAKE_CURRENT_SOURCE_DIR@" CACHE PATH "")
+set(GBARECOMP_CORE_BIN_DIR "@CMAKE_CURRENT_BINARY_DIR@" CACHE PATH "")
+# Browser host selection of the core build; the game project must not guess it.
+set(GBARECOMP_CORE_WEB_HOST "@GBARECOMP_WEB_HOST@")
+include("${GBARECOMP_CORE_DIR}/cmake/GbaRuntimeTargets.cmake")
+
+function(gbarecomp_add_runtime_target target_name)
+    cmake_parse_arguments(GR
+        ""
+        "DEBUG_PORT;WINDOW_TITLE;DEFAULT_GAME_CONFIG_PATH;GAME_GENERATED_DIR"
+        "GAME_GENERATED_C"
+        ${ARGN}
+    )
+
+    if(GR_GAME_GENERATED_DIR)
+        gbarecomp_collect_generated_sources(_gbarecomp_generated
+            DIRECTORY "${GR_GAME_GENERATED_DIR}")
+        list(APPEND GR_GAME_GENERATED_C ${_gbarecomp_generated})
+    endif()
+
+    foreach(_gbarecomp_source IN LISTS GR_GAME_GENERATED_C)
+        get_filename_component(_gbarecomp_name "${_gbarecomp_source}" NAME)
+        if(_gbarecomp_name STREQUAL "recompiled.cpp")
+            message(FATAL_ERROR
+                "gbarecomp_add_runtime_target(${target_name}): monolithic "
+                "recompiled.cpp is prohibited; regenerate as shards.")
+        endif()
+    endforeach()
+
+    if(NOT GR_GAME_GENERATED_C)
+        message(FATAL_ERROR "gbarecomp_add_runtime_target(${target_name}): "
+            "missing GAME_GENERATED_DIR or GAME_GENERATED_C")
+    endif()
+
+    add_executable(${target_name}
+        ${GR_GAME_GENERATED_C}
+    )
+
+    gbarecomp_target_runtime(${target_name})
+
+    if(GR_DEBUG_PORT)
+        target_compile_definitions(${target_name} PRIVATE
+            GBARECOMP_DEFAULT_DEBUG_PORT=${GR_DEBUG_PORT})
+    endif()
+    if(GR_WINDOW_TITLE)
+        target_compile_definitions(${target_name} PRIVATE
+            GBARECOMP_WINDOW_TITLE="${GR_WINDOW_TITLE}")
+    endif()
+    if(GR_DEFAULT_GAME_CONFIG_PATH)
+        target_compile_definitions(${target_name} PRIVATE
+            GBARECOMP_DEFAULT_GAME_CONFIG="${GR_DEFAULT_GAME_CONFIG_PATH}")
+    endif()
+
+    if(EMSCRIPTEN)
+        # Generated code needs guaranteed tail calls (see runtime_arm.h).
+        target_compile_options(${target_name} PRIVATE -mtail-call)
+        if(GBARECOMP_CORE_WEB_HOST)
+            target_compile_options(${target_name} PRIVATE -pthread)
+            include("${GBARECOMP_CORE_DIR}/cmake/web_host_link_options.cmake")
+            gbarecomp_web_host_link_options(_gbarecomp_web_host_link_options)
+            target_link_options(${target_name} PRIVATE
+                ${_gbarecomp_web_host_link_options})
+        else()
+            target_link_options(${target_name} PRIVATE -mtail-call)
+        endif()
+    endif()
+
+    gbarecomp_target_link_host_stack(${target_name} PRIVATE)
+endfunction()

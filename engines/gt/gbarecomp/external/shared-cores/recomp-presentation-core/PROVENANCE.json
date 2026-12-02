@@ -1,0 +1,79 @@
+{
+  "donors": [
+    {
+      "repository": "https://github.com/RetroPortingToolKit/Retro-Launcher",
+      "revision": "ca7864e6e6e39804bc936265262afa026efc5fe1",
+      "files": [
+        {
+          "path": "src/hub/hub_picture.cpp",
+          "git_blob": "88bb3221768801b58f702c62180260795ddb8d6f",
+          "sha256": "54882ef8aab9a992e5c8dd01cd329af5a32e9021892acf361cb3183ef977703b"
+        },
+        {
+          "path": "src/hub/hub_picture.hpp",
+          "git_blob": "e31cceb608762cf650ab8a805cab0d789a9f9040",
+          "sha256": "8a29bd4bbc841c24272656c450af6f8480c109b771787bc94a8c06d51de870a4"
+        },
+        {
+          "path": "LICENSE",
+          "git_blob": "1d5ab8ac01729a4ce1fbf861587c29f9cfd36470",
+          "sha256": "3dc9ce77b5ddabb3a30cbcb6d0f33dc1014412af1012713c0453deb72566f012"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/mstan/segagenesisrecomp",
+      "revision": "403bf4f2c960644c35fca8d8c9a1aa7d03858846",
+      "files": [
+        {
+          "path": "runner/frame_pacer.h",
+          "git_blob": "cb98d1fa037e29ae396fa42505d3fd3cd46c7d82",
+          "sha256": "7c77c06acf4c847ce2f50719e57229742491ce28f8ffb33659c42a51e911b496"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/mstan/gbarecomp",
+      "revision": "245d289e422ed7057af49b9553c10d2b90a4bd87",
+      "files": [
+        {
+          "path": "src/runtime/presentation_layout.h",
+          "git_blob": "57b8e3bae955325460e6051258e386fcb4f289f9",
+          "sha256": "7facb64fc28a055af18b441d215e8327cb0a0d70f424b8f1e7d59d7155d7e179"
+        },
+        {
+          "path": "src/runtime/host_window.cpp",
+          "git_blob": "d66b0b7378f1120e80f221311c399d29ef5586b7",
+          "sha256": "3c79aee8778520e9915bae9731fd14d34e6a84998ed0c7b97d4839a6bfdd7174"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/mstan/smsggrecomp",
+      "revision": "e1601e96b250380a7b7e51fdc837b3c117ae7106",
+      "files": [
+        {
+          "path": "runner/host_sdl.c",
+          "git_blob": "d8e201fa282a8e5dd49eebed961b9d9c3ea910a5",
+          "sha256": "ef453fda74c7b79766b03efc5780e28b550f4c0572d588d1de986c40750b53ff"
+        }
+      ]
+    }
+  ],
+  "changes": [
+    "Extracted existing host GL Picture pipeline without SDL/ImGui references",
+    "Per-instance GL procedure dispatch and lifecycle callbacks",
+    "Portable CPU RGBA delivery/capture under same session interface",
+    "Retained original aspect/integer geometry and rational presentation pacing",
+    "Bounded geometry/allocations and explicit optional backend capabilities",
+    "Retain qualified7603107 host pacing profiles in canonical provider",
+    "Move GBA exact/adaptive/integer layouts, pointer mapping and sharp prescale into common header",
+    "Move SDL2 upload/sharp texture ownership, geometry caching and allocation halving into borrowed-renderer backend",
+    "Move SMS/Game Gear ARGB capture fit unchanged; keep game/window/UI/clear/present/pacing in adapters"
+  ],
+  "licenses": {
+    "image_pipeline": "MIT",
+    "pacing_header": "MIT (owner grant; historical PolyForm notice retained)",
+    "layout_capture_sdl2": "MIT (Matthew Stanley owner contributions)"
+  }
+}
