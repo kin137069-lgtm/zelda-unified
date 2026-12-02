@@ -333,6 +333,7 @@ target_include_directories(ZeldaUnified PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/engines/tmc/tmc_macos/port/src/apple
   ${CMAKE_CURRENT_SOURCE_DIR}/engines/tmc/tmc_macos/port/include
   ${CMAKE_CURRENT_SOURCE_DIR}/engines/earthbound/host
+  ${CMAKE_CURRENT_SOURCE_DIR}/shared/controls
   ${CMAKE_CURRENT_SOURCE_DIR}/apps/launcher
 )
 target_link_libraries(ZeldaUnified PRIVATE
