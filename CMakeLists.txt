@@ -29,8 +29,10 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
 endif()
 
 # ---------------------------------------------------------------- SDL2
-# The engines use SDL2 audio-only (no SDL window, no SDL event loop).
-# Built from the pinned release tarball as a static library.
+# SDL2 provides the engines' mutexes only (no SDL window, no SDL
+# event loop, no SDL audio since v0.1.2 — the launcher drives audio
+# through AVAudioEngine). Built from the pinned release tarball as a
+# static library.
 include(ExternalProject)
 set(SDL2_INSTALL ${CMAKE_BINARY_DIR}/deps/SDL2)
 ExternalProject_Add(sdl2_ep
@@ -89,6 +91,7 @@ add_executable(ZeldaUnified MACOSX_BUNDLE
   apps/launcher/EngineHostViewController.m
   apps/launcher/GameRegistry.m
   shared/controls/ZELDAPadLook.m
+  shared/controls/ZELDAButtonIcon.m
   shared/controls/ZELDAPadOverlay.mm
   shared/controls/ZELDAPadSettings.m
   apps/launcher/Assets.xcassets

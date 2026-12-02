@@ -59,7 +59,11 @@ visibility; only the `zelda_alttp_*` functions are exported.
 Shared 2D model (`shared/controls/`): a floating 8-way D-pad (default;
 appears where the left thumb lands, with a Fixed toggle in the editor)
 + bubble buttons (kwshd look: coloured disc, white shine top-left,
-navy rim, white pressed wash; X/Y add a dashed white ring). ALTTP set:
+navy rim, white pressed wash; X/Y add a dashed white ring). Action
+buttons carry code-drawn picture icons instead of letters
+(ZELDAButtonIcon): ALTTP gets a sword on B, a bomb on Y (the item-use
+button — Y, not A, per the engine code), and II on Start; A keeps its
+letter (context action), as do X/L/R. ALTTP set:
 D-pad + A/B/X/Y + Start/Select + L/R. Layout editor: drag to move,
 snap-to-grid 0.025, pinch to resize 0.6–1.75×, remove/restore, grid
 background. Layouts, opacity (default 0.45) and size are saved per game.

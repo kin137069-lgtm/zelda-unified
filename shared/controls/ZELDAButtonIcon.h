@@ -1,0 +1,32 @@
+// Zelda Unified — picture icons for the action buttons, drawn in code
+// (see ZELDAButtonIcon.m for the mapping and the pictures).
+
+#import <UIKit/UIKit.h>
+#import "ZELDAPadInput.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+typedef NS_ENUM(NSInteger, ZELDAButtonIcon) {
+    ZELDAButtonIconNone = 0,  // no picture: the letter title shows
+    ZELDAButtonIconSword,     // the sword button (B in the sword games)
+    ZELDAButtonIconBomb,      // the item-use button (generic item)
+    ZELDAButtonIconPause,     // Start — the pause/menu button (II)
+};
+
+// Which picture a button gets for a game, by the game's id ("alttp",
+// "zelda1", "zelda2", "la", "tmc", "earthbound"). Only ALTTP is
+// verified against engine code; the other rows are each game's
+// standard controls, to be re-verified when that game's phase lands.
+ZELDAButtonIcon ZELDAButtonIconForGameButton(NSString *gameId, uint32_t mask);
+
+// VoiceOver / editor label for an icon button ("Sword", "Use item",
+// "Pause"). Empty string for ZELDAButtonIconNone.
+NSString *ZELDAButtonIconAccessibilityLabel(ZELDAButtonIcon icon);
+
+// A view that draws one icon in white, scaled to its bounds. Purely
+// visual: it never takes touches.
+@interface ZELDAButtonIconView : UIView
+@property(nonatomic) ZELDAButtonIcon icon;
+@end
+
+NS_ASSUME_NONNULL_END

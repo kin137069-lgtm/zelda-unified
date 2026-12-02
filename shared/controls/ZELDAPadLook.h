@@ -14,6 +14,7 @@
 // See docs/LICENSES.md for the MPL-2.0 attribution.
 
 #import <UIKit/UIKit.h>
+#import "ZELDAButtonIcon.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -32,9 +33,15 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 // A bubble button: coloured disc + white shine top-left + white pressed
-// wash. Set dashedOutline (X/Y) to add the dashed white ring.
+// wash. Set dashedOutline (X/Y) to add the dashed white ring. Set a
+// button icon (ZELDAButtonIcon) to replace the letter title with a
+// code-drawn picture — sword, bomb, pause — as in the Wind Waker
+// reference; the icon is a subview, so it moves, resizes and fades
+// with the button, including in the layout editor.
 @interface ZELDABubbleButton : UIButton
 @property(nonatomic, strong, nullable) CAShapeLayer *dashedOutline;
+@property(nonatomic, strong, nullable) ZELDAButtonIconView *iconView;
+- (void)setButtonIcon:(ZELDAButtonIcon)icon;
 @end
 
 // The layout editor's grid background: a subtle white grid over the

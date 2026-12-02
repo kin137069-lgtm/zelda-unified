@@ -27,6 +27,7 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 
 @implementation ZELDAPadOverlay {
     NSMutableArray<ZELDABubbleButton *> *_buttons;
+    NSString *_gameId;  // which game is playing: the picture icons are per game
     // Move control: the floating compass rose (teal base with a lighter
     // thumb that follows the finger). The four arrow buttons are the
     // N/E/S/W indicators on the base; the thumb is purely visual — the
@@ -66,6 +67,7 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 - (instancetype)initWithGameId:(NSString *)gameId buttonSet:(ZELDAPadButtonSet)buttonSet {
     if ((self = [super initWithFrame:CGRectZero])) {
         _settings = [[ZELDAPadSettings alloc] initWithGameId:gameId];
+        _gameId = [gameId copy];
         _buttonSet = buttonSet;
         _buttons = [NSMutableArray array];
         self.backgroundColor = UIColor.clearColor;
@@ -113,6 +115,16 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     }
     button.accessibilityLabel = label;
     button.accessibilityIdentifier = identifier;
+    // Picture icons on the action buttons (see ZELDAButtonIcon.m for
+    // the mapping): the sword on B, the item picture on the item-use
+    // button, II on Start. The picture replaces the letter; other
+    // buttons keep their letters. The icon is a subview, so it moves,
+    // resizes and fades with the button in the editor too.
+    ZELDAButtonIcon icon = ZELDAButtonIconForGameButton(_gameId, mask);
+    if (icon != ZELDAButtonIconNone) {
+        [button setButtonIcon:icon];
+        button.accessibilityLabel = ZELDAButtonIconAccessibilityLabel(icon);
+    }
     [button addTarget:self action:@selector(buttonDown:) forControlEvents:UIControlEventTouchDown];
     [button addTarget:self action:@selector(buttonUp:)
      forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];

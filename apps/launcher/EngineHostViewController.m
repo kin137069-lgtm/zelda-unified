@@ -279,7 +279,7 @@ static NSString *const kMetalShaderSource =
     if (_audioEngineRunning)
         return;
     if (_audioEngine == nil) {
-        AVAudioFormat *format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioFormatInt16
+        AVAudioFormat *format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatInt16
                                                                  sampleRate:44100.0
                                                                    channels:2
                                                                 interleaved:YES];

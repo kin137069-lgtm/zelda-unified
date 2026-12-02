@@ -73,9 +73,37 @@
         _dashedOutline.frame = self.bounds;
         _dashedOutline.path = [UIBezierPath bezierPathWithOvalInRect:CGRectInset(self.bounds, 3.0, 3.0)].CGPath;
     }
+    if (_iconView != nil) {
+        // The picture fills most of the bubble (82% of the side) and
+        // sits above the shine so it stays crisp white, below the
+        // pressed wash so a press still reads.
+        CGFloat inset = side * 0.09;
+        _iconView.frame = CGRectMake((self.bounds.size.width - side) * 0.5 + inset,
+                                     (self.bounds.size.height - side) * 0.5 + inset,
+                                     side - inset * 2, side - inset * 2);
+        [self insertSubview:_iconView aboveSubview:_shineView];
+    }
     // The shine stays under the title, the pressed wash over everything.
     [self sendSubviewToBack:_shineView];
     [self bringSubviewToFront:_pressedView];
+}
+
+- (void)setButtonIcon:(ZELDAButtonIcon)icon {
+    if (icon == ZELDAButtonIconNone) {
+        [_iconView removeFromSuperview];
+        _iconView = nil;
+        self.titleLabel.hidden = NO;
+        return;
+    }
+    if (_iconView == nil) {
+        _iconView = [[ZELDAButtonIconView alloc] initWithFrame:CGRectZero];
+        [self addSubview:_iconView];
+    }
+    _iconView.icon = icon;
+    // The picture replaces the letter; the title string stays set so
+    // the button's identity (and the editor) still knows the button.
+    self.titleLabel.hidden = YES;
+    [self setNeedsLayout];
 }
 
 - (void)setHighlighted:(BOOL)highlighted {
