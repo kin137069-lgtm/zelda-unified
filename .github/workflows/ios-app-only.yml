@@ -6,8 +6,10 @@
 # converted data, pointer map — no game bytes) from the private data
 # repo before configure, and the Link's Awakening build fetches
 # pre-generated, ROM-derived build inputs (gen/rom.c + gen/rom_rom.c
-# + gen/rom.h — the recompiler's C output, no ROM) from the same repo;
-# the workflow never sees a ROM.
+# + gen/rom.h — the recompiler's C output, no ROM) from the same repo.
+# The Zelda 1 build fetches the user's own PRG0 ROM from the private
+# data repo before configure (transient on the runner, for the
+# configure-time 6502->C translation only); the workflow never ships it.
 name: iOS app only
 
 on:
@@ -57,7 +59,7 @@ jobs:
           set -e
           if [ -z "$GAME_DATA_TOKEN" ]; then
             echo "ERROR: GAME_DATA_TOKEN is not set on this repo." >&2
-            echo "The Minish Cap and Link's Awakening builds need the private data repo (kin137069-lgtm/zelda-unified-data)." >&2
+            echo "The Minish Cap, Link's Awakening and Zelda 1 builds need the private data repo (kin137069-lgtm/zelda-unified-data)." >&2
             echo "Add it as a repository secret (a fine-grained PAT with read access to that repo), the same way it was done for lm-ios." >&2
             exit 1
           fi
@@ -129,6 +131,48 @@ jobs:
           test -e build/ios/la-data/gen/rom_rom.c
           echo "OK: LA private data placed ($(du -sh build/ios/la-data | cut -f1))"
           rm -rf la-data-src
+      - name: Fetch the private Zelda 1 ROM
+        uses: actions/checkout@v7
+        with:
+          repository: kin137069-lgtm/zelda-unified-data
+          token: ${{ secrets.GAME_DATA_TOKEN }}
+          path: zelda1-data-src
+      - name: Place the Zelda 1 ROM for configure
+        run: |
+          set -e
+          # The data repo holds the user's own PRG0 ROM only. It is
+          # copied into the build dir (never the source tree) for the
+          # configure-time 6502->C translation, and never lands in
+          # the IPA. Verify it is the exact PRG0 dump before use.
+          rm -rf build/ios/zelda1-data
+          mkdir -p build/ios/zelda1-data
+          cp zelda1-data-src/zelda1/zelda.nes build/ios/zelda1-data/zelda.nes
+          python3 -c "
+          import sys, zlib, hashlib
+          d = open('build/ios/zelda1-data/zelda.nes', 'rb').read()
+          assert len(d) == 131088, f'bad size: {len(d)}'
+          assert d[:4] == b'NES\x1a', 'bad iNES magic'
+          prg = d[16:]
+          assert (zlib.crc32(prg) & 0xffffffff) == 0x3fe272fb, 'bad PRG CRC32'
+          assert hashlib.sha1(prg).hexdigest() == 'a12d74c73a0481599a5d832361d168f4737bbcf6', 'bad PRG SHA-1'
+          print('OK: Zelda 1 PRG0 ROM verified (131,088 bytes, PRG CRC 3fe272fb)')
+          "
+          rm -rf zelda1-data-src
+      - name: Build the host NESRecomp
+        run: |
+          set -e
+          # The framework's recompiler is pure C11 with zero external
+          # deps. It must be built with the HOST compiler (an iOS
+          # cross build cannot run its own recompiler) and passed to
+          # configure as ZELDA1_HOST_RECOMPILER.
+          mkdir -p build/ios
+          cc -O2 -std=c11 engines/zelda1/nesrecomp/recompiler/src/*.c \
+            -o build/ios/host-NESRecomp
+          ./build/ios/host-NESRecomp 2>&1 | grep -q "Usage:" || {
+            echo "ERROR: host NESRecomp smoke test failed" >&2
+            exit 1
+          }
+          echo "OK: host NESRecomp built"
       - name: Configure (iOS, Xcode generator)
         run: |
           set -e
@@ -137,7 +181,9 @@ jobs:
             -DCMAKE_OSX_SYSROOT=iphoneos \
             -DCMAKE_OSX_ARCHITECTURES=arm64 \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
-            -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_BUILD_TYPE=Release \
+            -DZELDA1_ROM="$PWD/build/ios/zelda1-data/zelda.nes" \
+            -DZELDA1_HOST_RECOMPILER="$PWD/build/ios/host-NESRecomp"
       - name: Build the app
         run: |
           set -e
@@ -234,6 +280,13 @@ jobs:
             exit 1
           }
           echo "OK: LA engine entry points present"
+          # The Zelda 1 host must be linked in too (its entry points
+          # are called from the launcher, so they show up as globals).
+          nm -arch arm64 -gU "$BIN" | grep -E "zelda1_(start|step|stop|reset)" || {
+            echo "ERROR: Zelda 1 engine entry points missing from the binary" >&2
+            exit 1
+          }
+          echo "OK: Zelda 1 engine entry points present"
           # No personal identifiers in the binary.
           if strings "$BIN" | grep -qiE "hamza|benelfahim|kin137069|apple.com.*team|TeamIdentifier"; then
             echo "ERROR: personal identifiers in the binary" >&2

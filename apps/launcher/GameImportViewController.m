@@ -6,6 +6,7 @@
 #import "zelda_alttp_host.h"
 #import "zelda2_host.h"
 #import "earthbound_host.h"
+#import "zelda1_host.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 // Progress from the C extractor (extracting thread) to the UI: the
@@ -59,10 +60,12 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
     y += 76.0;
 
     // The "how to get this file" text is per game: ALTTP needs a
-    // generated .dat, Zelda II and Minish Cap take the ROM itself
-    // (hash-checked). The label height fits the longest text.
+    // generated .dat, Zelda II, Zelda 1 and Minish Cap take the ROM
+    // itself (hash-checked). The label height fits the longest text.
     NSString *howText = [self howText];
-    CGFloat howHeight = [self.game.gameId isEqualToString:@"zelda2"] ? 180.0 : 260.0;    UILabel *howLabel = [self labelWithText:howText
+    CGFloat howHeight = ([self.game.gameId isEqualToString:@"zelda2"] ||
+                         [self.game.gameId isEqualToString:@"zelda1"]) ? 180.0 : 260.0;
+    UILabel *howLabel = [self labelWithText:howText
                             font:[UIFont systemFontOfSize:15.0]];
     howLabel.frame = CGRectMake(pad, y, w, howHeight);
     [scroll addSubview:howLabel];
@@ -137,6 +140,15 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
                "is rejected. Nothing is uploaded anywhere; the file "
                "stays in this app's folder on your phone.";
     }
+    if ([self.game.gameId isEqualToString:@"zelda1"]) {
+        return @"How to get this file:\n"
+               "Send your own The Legend of Zelda (USA) .nes file to this phone "
+               "(Files, AirDrop or Drive) and choose it below.\n\n"
+               "The app checks the file before accepting it: it must "
+               "be the USA PRG0 dump (PRG CRC 3fe272fb). The Rev A / PRG1 "
+               "version is rejected. Nothing is uploaded anywhere; the file "
+               "stays in this app's folder on your phone.";
+    }
     if ([self.game.gameId isEqualToString:@"tmc"]) {
         return @"How to get this file (once, on your PC):\n"
                "1. Dump your own The Minish Cap (USA) Game Boy Advance "
@@ -192,6 +204,8 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
             _statusLabel.text = @"The file in place is not a valid EarthBound game file — import your USA ROM again.";
         else if ([self.game.gameId isEqualToString:@"tmc"])
             _statusLabel.text = @"The ROM is in place but the game data is not extracted yet — choose the file again to extract it.";
+        else if ([self.game.gameId isEqualToString:@"zelda1"])
+            _statusLabel.text = @"The file in place is not the Zelda 1 (USA) PRG0 ROM (PRG CRC 3fe272fb) — choose the right one.";
         else
             _statusLabel.text = @"The file in place is not a valid zelda3_assets.dat — choose the right one.";
         _statusLabel.textColor = [UIColor systemRedColor];
@@ -256,6 +270,9 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
     } else if ([self.game.gameId isEqualToString:@"tmc"]) {
         valid = tmc_validate_rom(url.path.UTF8String, tmcErr, sizeof(tmcErr));
         invalidMessage = @(tmcErr);
+    } else if ([self.game.gameId isEqualToString:@"zelda1"]) {
+        valid = zelda1_validate_rom(url.path.UTF8String);
+        invalidMessage = @"That file is not the Zelda 1 (USA) PRG0 ROM. It must be the USA dump — PRG CRC 3fe272fb, PRG SHA-1 a12d74c73a0481599a5d832361d168f4737bbcf6.";
     }
     if (!valid) {
         if (access)

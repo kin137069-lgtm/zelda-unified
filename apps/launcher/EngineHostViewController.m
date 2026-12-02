@@ -13,6 +13,7 @@
 #import "zelda2_host.h"
 #import "earthbound_host.h"
 #import "la_host.h"
+#import "zelda1_host.h"
 #import <AVFoundation/AVFoundation.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -49,6 +50,24 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
     return pad;
 }
 
+// Shared input mask (ZELDAPadInput.h) -> NES pad byte, MSB-first
+// (A=bit 7, B=bit 6, Select=bit 5, Start=bit 4, Up=bit 3, Down=bit 2,
+// Left=bit 1, Right=bit 0) — the nesrecomp cyc_set_controller order.
+// NOTE: the opposite bit order from Zelda II's LSB-first byte.
+// Single player only (pad 2 unused).
+static uint8_t ZELDA1NESPadByte(uint32_t mask) {
+    uint8_t pad = 0;
+    if (mask & ZELDAInputA) pad |= ZELDA1_INPUT_A;
+    if (mask & ZELDAInputB) pad |= ZELDA1_INPUT_B;
+    if (mask & ZELDAInputSelect) pad |= ZELDA1_INPUT_SELECT;
+    if (mask & ZELDAInputStart) pad |= ZELDA1_INPUT_START;
+    if (mask & ZELDAInputUp) pad |= ZELDA1_INPUT_UP;
+    if (mask & ZELDAInputDown) pad |= ZELDA1_INPUT_DOWN;
+    if (mask & ZELDAInputLeft) pad |= ZELDA1_INPUT_LEFT;
+    if (mask & ZELDAInputRight) pad |= ZELDA1_INPUT_RIGHT;
+    return pad;
+}
+
 // A plain view whose backing layer is a CAMetalLayer.
 @interface ZELDAGameMetalView : UIView
 @end
@@ -74,13 +93,15 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
     id<MTLSamplerState> _sampler;
     uint8_t *_framebuffer;
     // Per-game frame geometry: ALTTP is 256x224, Zelda II is 256x240,
-    // Minish Cap is 240x160, Link's Awakening is 160x144.
+    // Minish Cap is 240x160, Link's Awakening is 160x144, Zelda 1 is
+    // 256x240.
     // Every texture / buffer / aspect computation uses these, never
     // the ALTTP constants directly.
     NSUInteger _frameWidth;
     NSUInteger _frameHeight;
     BOOL _isZelda2;
     BOOL _isLA;
+    BOOL _isZelda1;
     CADisplayLink *_displayLink;
     ZELDAPadOverlay *_overlay;
     // The equipped item id last shown on the Y button (-1 = none yet,
@@ -115,6 +136,7 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         _game = game;
         _isZelda2 = [game.gameId isEqualToString:@"zelda2"];
         _isLA = [game.gameId isEqualToString:@"la"];
+        _isZelda1 = [game.gameId isEqualToString:@"zelda1"];
         _isTMC = [game.gameId isEqualToString:@"tmc"];
         if (_isTMC) {
             _frameWidth = TMC_FRAME_WIDTH;
@@ -125,6 +147,9 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         } else if (_isLA) {
             _frameWidth = LA_FRAME_WIDTH;
             _frameHeight = LA_FRAME_HEIGHT;
+        } else if (_isZelda1) {
+            _frameWidth = ZELDA1_FRAME_WIDTH;
+            _frameHeight = ZELDA1_FRAME_HEIGHT;
         } else {
             _frameWidth = ZELDA_ALTTP_FRAME_WIDTH;
             _frameHeight = ZELDA_ALTTP_FRAME_HEIGHT;
@@ -338,6 +363,21 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         [self startDisplayLink];
         return;
     }
+    if (_isZelda1) {
+        // Zelda 1 takes explicit paths: the imported ROM and its save.
+        NSString *romPath = [dataDir stringByAppendingPathComponent:self.game.dataFileName];
+        NSString *savePath = [dataDir stringByAppendingPathComponent:@"zelda1.sav"];
+        [self activateAudioSession];
+        if (!zelda1_start(romPath.UTF8String, savePath.UTF8String)) {
+            [self showFatalError:@"Could not start the game: the Zelda 1 ROM could not be loaded."];
+            return;
+        }
+        _engineStarted = YES;
+        _engineParked = NO;
+        [self startAudioEngine];
+        [self startDisplayLink];
+        return;
+    }
     if (!_isZelda2) {
         // ALTTP only: the saves folder, the bundled .dat seed, and the
         // shipped config. Zelda II keeps its ROM and its sram.sav
@@ -367,8 +407,7 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
     [self activateAudioSession];
     int startRc = _isZelda2 ? zelda2_start(dataDir.UTF8String, errbuf, sizeof(errbuf))
                             : zelda_alttp_start(dataDir.UTF8String, errbuf, sizeof(errbuf));
-    if (startRc != 0) {
-        [self showFatalError:[NSString stringWithFormat:@"Could not start the game: %s", errbuf]];
+    if (startRc != 0) {        [self showFatalError:[NSString stringWithFormat:@"Could not start the game: %s", errbuf]];
         return;
     }
     _engineStarted = YES;
@@ -444,6 +483,7 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         BOOL isZelda2 = _isZelda2;
         BOOL isEB = [self isEarthBound];
         BOOL isLA = _isLA;
+        BOOL isZelda1 = _isZelda1;
         AVAudioSourceNode *node = [[AVAudioSourceNode alloc] initWithFormat:format
                                                                  renderBlock:^OSStatus(BOOL *isSilence,
                                                                                        const AudioTimeStamp *timestamp,
@@ -463,6 +503,9 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
             else if (isLA)
                 la_render_audio((int16_t *)outputData->mBuffers[0].mData,
                                 (int)frameCount, 2);
+            else if (isZelda1)
+                zelda1_render_audio((int16_t *)outputData->mBuffers[0].mData,
+                                    (size_t)frameCount);
             else
                 zelda_alttp_render_audio((int16_t *)outputData->mBuffers[0].mData,
                                          (int)frameCount, 2);
@@ -536,12 +579,16 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         zelda2_reset();
     else if (_isLA)
         la_reset();
+    else if (_isZelda1)
+        zelda1_reset();
     else
         zelda_alttp_reset();
     if (_isZelda2)
         zelda2_set_paused(false);
     else if (_isLA)
         la_set_paused(false);
+    else if (_isZelda1)
+        zelda1_set_paused(false);
     else
         zelda_alttp_set_paused(false);
     _engineParked = NO;
@@ -574,6 +621,8 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
             zelda2_stop();  // saves SRAM, silences audio
         else if (_isLA)
             la_stop();  // saves SRAM, silences audio
+        else if (_isZelda1)
+            zelda1_stop();  // saves SRAM, silences audio
         else
             zelda_alttp_stop();  // saves SRAM, silences audio
     }
@@ -622,6 +671,9 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         // and presents the last finished frame.
         la_step((int)_overlay.inputMask, _framebuffer,
                 _frameWidth * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
+    } else if (_isZelda1) {
+        zelda1_step(ZELDA1NESPadByte(_overlay.inputMask), _framebuffer,
+                    _frameWidth * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
     } else {
         zelda_alttp_step((int)_overlay.inputMask, _framebuffer,
                          _frameWidth * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL);
@@ -631,7 +683,7 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
                       withBytes:_framebuffer
                     bytesPerRow:_frameWidth * ZELDA_ALTTP_FRAME_BYTES_PER_PIXEL];
     [self renderFrame];
-    if (_isZelda2 || [self isEarthBound] || _isLA)
+    if (_isZelda2 || [self isEarthBound] || _isLA || _isZelda1)
         return;
     // Live item picture: Y shows the item Link has equipped. The
     // accessor reads one byte of engine RAM; the picture only swaps
@@ -705,6 +757,8 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         zelda2_set_paused(true);
     else if (_isLA)
         la_set_paused(true);
+    else if (_isZelda1)
+        zelda1_set_paused(true);
     else
         zelda_alttp_set_paused(true);
 }
@@ -724,6 +778,8 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         zelda2_set_paused(false);
     else if (_isLA)
         la_set_paused(false);
+    else if (_isZelda1)
+        zelda1_set_paused(false);
     else
         zelda_alttp_set_paused(false);
     [self resumeAudioEngine];
@@ -745,6 +801,8 @@ static uint8_t ZELDANESPadByte(uint32_t mask) {
         zelda2_save_sram();
     else if (_isLA)
         la_save_sram();
+    else if (_isZelda1)
+        zelda1_save_sram();
     else
         zelda_alttp_save_sram();
 }

@@ -219,6 +219,77 @@ are the strong definitions; the runtime's copies are weak by design.
 Host test (Linux): headless harness stepping frames — title renders
 (non-zero pixels), non-zero audio samples, SRAM round-trip.
 
+## Phase 4 — The Legend of Zelda (NESRecomp cycle backend)
+
+Full findings + exact plan (as implemented):
+`~/workspace/zelda-unified/phase4-notes.md` (kept out of this repo).
+
+The engine is `jorimwalter/LegendOfZeldaNESRecomp` v1.12.4 @ 33855145
+on the `mstan/nesrecomp` cycle backend @ 41a3354 — a cycle-accurate
+6502 recompilation (game code translated to C at configure time), no
+JIT, no SDL. It fits the host-driven model exactly: the public seam
+is `cyc_core.h` + `cyc_run.h` (boot → `cyc_set_controller` +
+`cyc_run_frame` per tick → `cyc_frame_argb()` 256×240 ARGB8888 →
+`cyc_audio_read()` mono int16 at 44,100 Hz). No SDL, no session, no
+mods, no recomp-ui, no game extras in the iOS path.
+
+**Verdict: feasible, as a beta.** The legacy bugs do not describe
+this release (`ISSUES.md` is the older investigation log; the legacy
+backend is removed; the cycle backend's v1.10.0 checks cover cave /
+Level 1 entry and exit and lethal enemy contact). Full-game audit is
+still open (later dungeons, bosses, both quests unvalidated).
+
+**Build:** `nesrecomp_add_cycle_game` is executable-only, so the iOS
+CMake does not call it — it replicates configure-time codegen
+(`prepare_project.py` + a host-built `NESRecomp` binary, built by the
+workflow with the host compiler before configure) and builds a
+`zelda1` static library from the minimal source set (machine core +
+hooks/mods + render/video/disk + generated `game_cyc*.c` +
+glue). The pre-generated-sources alternative is not supported
+(`prepare_project.py` always runs the host recompiler; generated code
+is never committed). The ROM is a private build input
+(`zelda-unified-data`, `zelda1/zelda.nes`, fetched with
+`GAME_DATA_TOKEN` before configure) and is also imported by the user
+on the phone at runtime.
+
+**Host wiring:** `EngineHostViewController` branches on the game —
+same Metal view, same AVAudioEngine node, same CADisplayLink. Frame
+geometry is per-game (ALTTP 256×224, Zelda 1 256×240). The input byte
+is MSB-first (A=bit7 … Right=bit0) — the opposite order from Zelda
+II's LSB-first byte — translated by `ZELDA1NESPadByte` in the
+controller. The glue owns the pacer (NTSC 60.0988 Hz, 0/1/2 frames
+per tick) and a mono audio FIFO (main thread fills after each stepped
+frame, audio thread drains only). Saves are battery SRAM to
+`Documents/zelda1/zelda1.sav` (atomic), on quit + background.
+`cyc_power_on` preserves the committed NVRAM, so Reset to Title
+keeps SRAM. The ROM gate is PRG0 only (PRG CRC32 `3fe272fb`, PRG
+SHA-1 `a12d74c7…bcf6`); PRG1 / Rev A is rejected.
+
+**Symbol collisions: none.** The cycle backend has no `func_*`
+symbols; the generated surface is `cyc_native_*` + `cyc_`-prefixed
+internals; `g_ram` is a macro, not a symbol; the glue never touches
+`g_controller1_buttons`. Hidden visibility on the engine target +
+the CI link test is the empirical check.
+
+**Host test (Linux):** builds the host recompiler with gcc, runs the
+same configure-time codegen on the verified ROM, links the library +
+glue + a harness, and checks: ROM gate accepts the verified ROM and
+rejects garbage / wrong-size / PRG1; the title is non-black and
+animated (sampled at tick 60 — by tick 900 the game has faded the
+title to black and started its attract demo, which is correct game
+behaviour, not a dead PPU; the demo's colours return by tick 1800);
+audio is non-zero 44.1 kHz stereo; SRAM survives a stop/start
+round-trip (8192-byte save file); reset returns to the title;
+the exact undefined-symbol set at link time is enumerated (no
+mod-runtime stubs needed — the link proved nothing references those
+symbols). Lesson recorded here: the glue uses `strdup`, which is
+POSIX — under a strict `-std=c11` build it is undeclared, the
+pointer is truncated to `int`, and `zelda1_save_sram` segfaults;
+`_POSIX_C_SOURCE=200809L` is set in the glue, on the host-test
+command line, and on the zelda1 CMake target, and the host test
+builds with `-Werror=implicit-function-declaration` and never `-w`.
+The real playthrough test is on-device.
+
 ## Phase 5 — The Minish Cap (thread-owned engine)
 
 Minish Cap is the first engine the launcher does **not** step. The

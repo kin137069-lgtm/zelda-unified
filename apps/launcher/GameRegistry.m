@@ -5,6 +5,7 @@
 #import "zelda_alttp_host.h"
 #import "zelda2_host.h"
 #import "earthbound_host.h"
+#import "zelda1_host.h"
 
 @implementation ZELDAGame
 
@@ -85,6 +86,10 @@
     }
     if ([self.gameId isEqualToString:@"earthbound"])
         return earthbound_validate_pack(path.UTF8String) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
+    // The Zelda 1 engine hash-gates the ROM itself (PRG0 only: PRG
+    // CRC32 3fe272fb, PRG SHA-1 a12d74c7…bcf6) before it ever starts.
+    if ([self.gameId isEqualToString:@"zelda1"])
+        return zelda1_validate_rom(path.UTF8String) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
     return ZELDAGameStatusNeedsFile;
 }
 
@@ -110,8 +115,8 @@
                                        system:@"NES"
                                   systemColor:[UIColor colorWithRed:0.85 green:0.25 blue:0.25 alpha:1.0]
                                  dataFileName:@"zelda.nes"
-                          dataFileDescription:@"The Legend of Zelda (USA), PRG0 (.nes)"
-                              engineAvailable:NO
+                          dataFileDescription:@"The Legend of Zelda (USA), PRG0 (.nes) — hash-checked: PRG CRC 3fe272fb"
+                              engineAvailable:YES
                                     buttonSet:ZELDAPadButtonSetNES],
             [[ZELDAGame alloc] initWithGameId:@"zelda2"
                                         title:@"Zelda II: The Adventure of Link"
