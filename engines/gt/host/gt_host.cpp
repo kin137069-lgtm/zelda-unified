@@ -13,7 +13,7 @@
 #include "gt_host.h"
 
 #include "ZELDAPadInput.h"
-#include "gba/sha1.h"
+#include "sha1.h"  // gba::sha1 — src/gba is on the include path (gbarecomp_target_runtime)
 #include "mobile_platform.h"
 #include "runtime.h"
 
