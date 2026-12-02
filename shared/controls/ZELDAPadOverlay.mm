@@ -1,6 +1,18 @@
 // Zelda Unified — shared 2D touch overlay (see ZELDAPadOverlay.h).
 // Look + editor adapted from BlueWake's BWGameOverlay.mm (kwshd
 // adaptation, MPL-2.0 — see docs/LICENSES.md). No artwork copied.
+//
+// Move control, two shapes. The Zelda/EarthBound games use the
+// floating 8-way compass rose (teal base with a lighter thumb that
+// follows the finger). The RACING games (ZELDAIsRacingGame in
+// ZELDAPadInput.h — GT Advance 2 now, GT3 + Colin McRae when they
+// land) use a FIXED 4-arrow D-pad at the bottom-left instead: four
+// arrow keys on a dark base, no thumb, always in place. Left/right
+// steer; up/down drive the pedals too (up = Up + A accelerate, down
+// = Down + B brake — OR'd into the same mask as the A/B pedals, so
+// up+B and down+A both read as A+B, which is nitro in GT2). The
+// racing buttons are pedal/paddle shapes, not bubbles (see
+// ZELDAPadLook.h).
 
 #import "ZELDAPadOverlay.h"
 #import "ZELDAPadLook.h"
@@ -68,6 +80,13 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     CGPoint _dpadCenter;  // current D-pad centre (floating: where the thumb landed)
     UIView *_selected;
     CGFloat _pinchStartScale;
+    // Racing games (GT2 now; GT3 + Colin McRae inherit): fixed arrow
+    // pad + pedals, never the floating compass. _arrowPedalBits are
+    // the A/B bits the up/down arrows contribute to the mask — kept
+    // separate from the pedals' own bits so releasing one never
+    // clears the other's hold (see setDPadDirections: / buttonUp:).
+    BOOL _racingControls;
+    uint32_t _arrowPedalBits;
 }
 
 - (instancetype)initWithGameId:(NSString *)gameId buttonSet:(ZELDAPadButtonSet)buttonSet {
@@ -75,6 +94,8 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         _settings = [[ZELDAPadSettings alloc] initWithGameId:gameId];
         _gameId = [gameId copy];
         _buttonSet = buttonSet;
+        _racingControls = ZELDAIsRacingGame(gameId.UTF8String);
+        _arrowPedalBits = 0;
         _buttons = [NSMutableArray array];
         self.backgroundColor = UIColor.clearColor;
         [self buildControls];
@@ -137,14 +158,27 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     }
     button.accessibilityLabel = label;
     button.accessibilityIdentifier = identifier;
+    // Racing games: pedals and paddles, not bubbles — A is the tall
+    // green gas pedal, B the tall red brake pedal, L/R the shift
+    // paddles (see ZELDAPadLook.h). Start/Select stay text pills.
+    // The touch area is the whole frame either way.
+    if (_racingControls) {
+        if (mask == ZELDAInputA || mask == ZELDAInputB)
+            button.pedalStyle = YES;
+        else if (mask == ZELDAInputL || mask == ZELDAInputR)
+            button.paddleStyle = YES;
+    }
     // Picture icons on the action buttons (see ZELDAButtonIcon.m for
     // the mapping): the sword on B, the item picture on the item-use
     // button. Start and Select keep their text labels (v0.1.5: the
     // user asked for the word "Start", not the II glyph). The picture
     // replaces the letter; other buttons keep their letters. The icon
     // is a subview, so it moves, resizes and fades with the button in
-    // the editor too.
-    ZELDAButtonIcon icon = ZELDAButtonIconForGameButton(_gameId, mask);
+    // the editor too. Racing games keep letters on every button: a
+    // sword on the brake pedal would be nonsense, and the pedals'
+    // letters are the mapping.
+    ZELDAButtonIcon icon = _racingControls ? ZELDAButtonIconNone
+                                           : ZELDAButtonIconForGameButton(_gameId, mask);
     if (icon != ZELDAButtonIconNone) {
         [button setButtonIcon:icon];
         button.accessibilityLabel = ZELDAButtonIconAccessibilityLabel(icon);
@@ -185,16 +219,22 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         [self addButton:@"R" mask:ZELDAInputR identifier:@"R"];
     // Fast-forward: GBA only (Minish Cap). A plain button, not an
     // input-mask button — it sets fastForwardHeld while held, and
-    // the host drives FrontendSetFastForward from it.
-    if (_buttonSet == ZELDAPadButtonSetGBA)
+    // the host drives FrontendSetFastForward from it. Racing games
+    // share the GBA set but have no fast-forward (the host never
+    // reads it for them), so they do not get the button.
+    if (_buttonSet == ZELDAPadButtonSetGBA && !_racingControls)
         [self addFastForwardButton];
 
     _dpadGroup = [UIView new];
     _dpadGroup.accessibilityLabel = @"D-pad";
     _dpadGroup.accessibilityIdentifier = @"DPad";
-    _dpadGroup.backgroundColor = [ZELDALook colorTeal];
+    // Racing: a dark fixed base for the four arrows, always in place
+    // at the bottom-left — no compass, no thumb. The other games keep
+    // the teal compass rose (floating by default).
+    _dpadGroup.backgroundColor = _racingControls ? [UIColor colorWithWhite:0.16 alpha:0.92]
+                                                  : [ZELDALook colorTeal];
     _dpadGroup.layer.cornerRadius = 14.0;
-    _dpadGroup.hidden = YES;  // floating: hidden until the thumb lands
+    _dpadGroup.hidden = !_racingControls;  // floating: hidden until the thumb lands
     _dpadGroup.userInteractionEnabled = NO;
     [self addSubview:_dpadGroup];
     [self addEditGestures:_dpadGroup];
@@ -204,6 +244,13 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     _dpadLeft = [self dpadVisualButton:@"◀" mask:ZELDAInputLeft identifier:@"D_L"];
     _dpadRight = [self dpadVisualButton:@"▶" mask:ZELDAInputRight identifier:@"D_R"];
 
+    if (_racingControls) {
+        // No thumb on the racing pad: the arrows ARE the control, and
+        // a finger presses them directly (see touchesBegan:). The
+        // thumb stays nil; every _dpadThumb message below is nil-safe.
+        _dpadThumb = nil;
+        _dpadThumbSpiral = nil;
+    } else {
     // The compass thumb: a lighter teal disc with a white spiral,
     // centred on the base; it follows the steering finger (purely
     // visual — the direction bits still come from the displacement).
@@ -217,6 +264,7 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     _dpadThumbSpiral.lineWidth = 2.0;
     _dpadThumbSpiral.lineCap = kCALineCapRound;
     [_dpadThumb.layer addSublayer:_dpadThumbSpiral];
+    }
 
     _gridView = [[ZELDAGridView alloc] initWithFrame:CGRectZero];
     _gridView.hidden = YES;
@@ -375,6 +423,14 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 
     _fixedDPadSwitch = [[UISwitch alloc] initWithFrame:CGRectZero];
     _fixedDPadSwitch.on = self.settings.fixedDPad;
+    if (_racingControls) {
+        // The racing pad is fixed by definition (bottom-left, always
+        // in place) — the switch has nothing to switch, so it stays
+        // on and disabled. dpadIsFixed answers YES for racing
+        // regardless of the saved setting.
+        _fixedDPadSwitch.on = YES;
+        _fixedDPadSwitch.enabled = NO;
+    }
     [_fixedDPadSwitch addTarget:self action:@selector(fixedDPadChanged:) forControlEvents:UIControlEventValueChanged];
     [_editorBar addSubview:_fixedDPadSwitch];
 
@@ -409,6 +465,12 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 
 // ---------------------------------------------------------------- input
 
+// The racing pad is fixed by definition; the other games honour the
+// editor's Fixed D-pad switch.
+- (BOOL)dpadIsFixed {
+    return _racingControls || self.settings.fixedDPad;
+}
+
 - (void)buttonDown:(ZELDABubbleButton *)button {
     if (_editing)
         return;
@@ -423,6 +485,10 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         return;
     uint32_t mask = [self maskForIdentifier:button.accessibilityIdentifier];
     _inputMask &= ~mask;
+    // The up/down arrows hold their pedal bits independently of the
+    // pedals (racing): releasing a pedal must not clear an arrow's
+    // hold on the same bit, so the arrow bits go back in.
+    _inputMask |= _arrowPedalBits;
     button.transform = CGAffineTransformIdentity;
 }
 
@@ -457,20 +523,35 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
 
 - (void)clearTouchInput {
     _inputMask = 0;
+    _arrowPedalBits = 0;
     _dpadTouch = nil;
     [self setDPadDirections:0];
-    // The thumb springs back to the centre of the base.
+    // The thumb springs back to the centre of the base (nil on the
+    // racing pad — no thumb there, and the message is nil-safe).
     _dpadThumb.center = CGPointMake(_dpadGroup.bounds.size.width * 0.5, _dpadGroup.bounds.size.height * 0.5);
     for (ZELDABubbleButton *button in _buttons)
         button.transform = CGAffineTransformIdentity;
     _fastForwardHeld = NO;
     _ffButton.transform = CGAffineTransformIdentity;
-    if (!self.settings.fixedDPad && !_editing)
+    if (![self dpadIsFixed] && !_editing)
         _dpadGroup.hidden = YES;
 }
 
 - (void)setDPadDirections:(uint32_t)directions {
-    _inputMask = (_inputMask & ~ZELDAInputDirections) | directions;
+    // Racing: the up/down arrows drive the pedals too — up adds A
+    // (accelerate), down adds B (brake) — OR'd into the same mask the
+    // pedals write, so holding up and the B pedal reads as A+B (nitro
+    // in GT2), and up+A is just A. The arrow bits are tracked apart
+    // from the pedals' own bits so releasing an arrow never clears a
+    // pedal the finger is still holding, and vice versa (buttonUp:).
+    uint32_t arrowPedals = 0;
+    if (_racingControls) {
+        if (directions & ZELDAInputUp) arrowPedals |= ZELDAInputA;
+        if (directions & ZELDAInputDown) arrowPedals |= ZELDAInputB;
+    }
+    _inputMask = (_inputMask & ~ZELDAInputDirections & ~_arrowPedalBits)
+               | directions | arrowPedals;
+    _arrowPedalBits = arrowPedals;
     _dpadUp.highlighted = (directions & ZELDAInputUp) != 0;
     _dpadDown.highlighted = (directions & ZELDAInputDown) != 0;
     _dpadLeft.highlighted = (directions & ZELDAInputLeft) != 0;
@@ -496,6 +577,30 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         case 7: return ZELDAInputDown | ZELDAInputRight;
     }
     return 0;
+}
+
+// Racing arrow pad: the touch point picks one of the four arrow
+// cells in the 3x3 grid (up top-centre, down bottom-centre, left
+// middle-left, right middle-right). The centre cell and the corners
+// are neutral — the pad is 4-way only, no diagonals — and sliding
+// the finger across cells steers live. Called for every move while
+// the arrow touch is down.
+- (void)updateRacingDPadForTouch:(UITouch *)touch {
+    CGPoint p = [touch locationInView:_dpadGroup];
+    CGFloat w = _dpadGroup.bounds.size.width;
+    CGFloat h = _dpadGroup.bounds.size.height;
+    if (w <= 0 || h <= 0) {
+        [self setDPadDirections:0];
+        return;
+    }
+    NSInteger col = (NSInteger)(p.x / (w / 3.0));
+    NSInteger row = (NSInteger)(p.y / (h / 3.0));
+    uint32_t directions = 0;
+    if (col == 1 && row == 0) directions = ZELDAInputUp;
+    else if (col == 1 && row == 2) directions = ZELDAInputDown;
+    else if (col == 0 && row == 1) directions = ZELDAInputLeft;
+    else if (col == 2 && row == 1) directions = ZELDAInputRight;
+    [self setDPadDirections:directions];
 }
 
 - (void)updateDPadForTouch:(UITouch *)touch {
@@ -534,8 +639,10 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
             break;
         CGPoint p = [touch locationInView:self];
         BOOL track = NO;
-        if (self.settings.fixedDPad) {
+        if ([self dpadIsFixed]) {
             // Fixed: only touches inside the pinned D-pad steer it.
+            // (Racing is always fixed: the arrow pad sits
+            // bottom-left and only its own cells steer.)
             track = CGRectContainsPoint(_dpadGroup.frame, p);
         } else {
             // Floating: any touch on the left half summons the D-pad.
@@ -544,7 +651,10 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         if (!track)
             continue;
         _dpadTouch = touch;
-        if (!self.settings.fixedDPad) {
+        if (_racingControls) {
+            _dpadCenter = _dpadGroup.center;
+            [self updateRacingDPadForTouch:touch];
+        } else if (![self dpadIsFixed]) {
             // Floating: the D-pad appears where the thumb landed.
             _dpadCenter = p;
             CGFloat hw = _dpadGroup.bounds.size.width * 0.5;
@@ -555,10 +665,11 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
                 MAX(CGRectGetMinY(safe) + hh, MIN(CGRectGetMaxY(safe) - hh, p.y)));
             _dpadGroup.hidden = NO;
             [self layoutDPadButtons];
+            [self updateDPadForTouch:touch];
         } else {
             _dpadCenter = _dpadGroup.center;
+            [self updateDPadForTouch:touch];
         }
-        [self updateDPadForTouch:touch];
     }
 }
 
@@ -568,7 +679,10 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     for (UITouch *touch in touches) {
         if (touch == _dpadTouch) {
             [self noteTouchActivity];
-            [self updateDPadForTouch:touch];
+            if (_racingControls)
+                [self updateRacingDPadForTouch:touch];
+            else
+                [self updateDPadForTouch:touch];
         }
     }
 }
@@ -590,7 +704,7 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
             [self setDPadDirections:0];
             _dpadThumb.center = CGPointMake(_dpadGroup.bounds.size.width * 0.5,
                                             _dpadGroup.bounds.size.height * 0.5);
-            if (!self.settings.fixedDPad)
+            if (![self dpadIsFixed])
                 _dpadGroup.hidden = YES;
         }
     }
@@ -640,7 +754,12 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     for (ZELDABubbleButton *button in @[_dpadUp, _dpadDown, _dpadLeft, _dpadRight])
         button.layer.cornerRadius = cell * 0.5;
     // The base is a disc, and the thumb rests centred on it until a
-    // finger steers it.
+    // finger steers it. The racing pad is a rounded square with no
+    // thumb — the arrows are the control.
+    if (_racingControls) {
+        _dpadGroup.layer.cornerRadius = 14.0;
+        return;
+    }
     _dpadGroup.layer.cornerRadius = w * 0.5;
     CGFloat thumbSide = w * 0.34;
     _dpadThumb.bounds = CGRectMake(0, 0, thumbSide, thumbSide);
@@ -686,10 +805,22 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
     (void)w; (void)h;
     // Defaults are landscape positions (the game screen is landscape).
     // Sizes are in points; the per-control saved scale multiplies them.
-    [self placeButtonWithMask:ZELDAInputA identifier:@"A"
-        defaultFrame:FrameAtNormalizedCenter(safe, 0.905, 0.72, 64, 64)];
-    [self placeButtonWithMask:ZELDAInputB identifier:@"B"
-        defaultFrame:FrameAtNormalizedCenter(safe, 0.825, 0.83, 56, 56)];
+    // Racing: A/B are tall pedals on the right — gas (A) rightmost,
+    // brake (B) to its left, like real pedals — and L/R are wide
+    // shift paddles at the top corners. The other games keep the
+    // bubble positions. Hit targets never shrink: the pedals are
+    // taller than the bubbles they replace.
+    if (_racingControls) {
+        [self placeButtonWithMask:ZELDAInputA identifier:@"A"
+            defaultFrame:FrameAtNormalizedCenter(safe, 0.93, 0.70, 60, 116)];
+        [self placeButtonWithMask:ZELDAInputB identifier:@"B"
+            defaultFrame:FrameAtNormalizedCenter(safe, 0.845, 0.72, 56, 104)];
+    } else {
+        [self placeButtonWithMask:ZELDAInputA identifier:@"A"
+            defaultFrame:FrameAtNormalizedCenter(safe, 0.905, 0.72, 64, 64)];
+        [self placeButtonWithMask:ZELDAInputB identifier:@"B"
+            defaultFrame:FrameAtNormalizedCenter(safe, 0.825, 0.83, 56, 56)];
+    }
     [self placeButtonWithMask:ZELDAInputX identifier:@"X"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.875, 0.55, 52, 52)];
     [self placeButtonWithMask:ZELDAInputY identifier:@"Y"
@@ -698,10 +829,17 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         defaultFrame:FrameAtNormalizedCenter(safe, 0.58, 0.08, 84, 30)];
     [self placeButtonWithMask:ZELDAInputSelect identifier:@"Select"
         defaultFrame:FrameAtNormalizedCenter(safe, 0.42, 0.08, 84, 30)];
-    [self placeButtonWithMask:ZELDAInputL identifier:@"L"
-        defaultFrame:FrameAtNormalizedCenter(safe, 0.06, 0.07, 56, 28)];
-    [self placeButtonWithMask:ZELDAInputR identifier:@"R"
-        defaultFrame:FrameAtNormalizedCenter(safe, 0.94, 0.07, 56, 28)];
+    if (_racingControls) {
+        [self placeButtonWithMask:ZELDAInputL identifier:@"L"
+            defaultFrame:FrameAtNormalizedCenter(safe, 0.06, 0.07, 64, 30)];
+        [self placeButtonWithMask:ZELDAInputR identifier:@"R"
+            defaultFrame:FrameAtNormalizedCenter(safe, 0.94, 0.07, 64, 30)];
+    } else {
+        [self placeButtonWithMask:ZELDAInputL identifier:@"L"
+            defaultFrame:FrameAtNormalizedCenter(safe, 0.06, 0.07, 56, 28)];
+        [self placeButtonWithMask:ZELDAInputR identifier:@"R"
+            defaultFrame:FrameAtNormalizedCenter(safe, 0.94, 0.07, 56, 28)];
+    }
     // Fast-forward: top-right of the button cluster, above A/X and
     // clear of R and the ⋯ menu. GBA only; nil for other games.
     if (_ffButton != nil)
@@ -744,7 +882,7 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         120.0, 36.0);
     // The floating D-pad follows its touch; the fixed one follows its place.
     if (_dpadTouch == nil) {
-        if (self.settings.fixedDPad)
+        if ([self dpadIsFixed])
             _dpadCenter = _dpadGroup.center;
         else if (!_editing)
             _dpadGroup.hidden = YES;
@@ -859,7 +997,7 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         control.layer.borderColor = border.CGColor;
         control.layer.borderWidth = width;
     }
-    BOOL showGroup = _editing || self.settings.fixedDPad || _dpadTouch != nil;
+    BOOL showGroup = _editing || [self dpadIsFixed] || _dpadTouch != nil;
     _dpadGroup.hidden = !showGroup || [removed containsObject:_dpadGroup.accessibilityIdentifier];
     _dpadGroup.userInteractionEnabled = _editing;
     _dpadGroup.alpha = alpha;  // the whole compass rose fades as one
@@ -900,7 +1038,7 @@ static CGRect FrameAtNormalizedCenter(CGRect safe, CGFloat nx, CGFloat ny, CGFlo
         _sizeSlider.enabled = NO;
         _sizeSlider.value = 1.0f;
         _opacitySlider.value = (float)self.settings.opacity;
-        _fixedDPadSwitch.on = self.settings.fixedDPad;
+        _fixedDPadSwitch.on = [self dpadIsFixed];
         _editorHint.text = @"Drag to move · pinch to resize · trash removes · + restores";
         // Entering the editor always expands the bar, at its saved
         // position when one was dragged before.

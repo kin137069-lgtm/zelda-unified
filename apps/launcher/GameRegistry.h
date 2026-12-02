@@ -54,6 +54,19 @@ typedef NS_ENUM(NSInteger, ZELDAGameStatus) {
 // ships one (merged IPA). Never present in the CI-built app-only IPA.
 - (nullable NSString *)bundledDataFilePath;
 
+// Full path of the bundled ROM in the .app, when the app ships one
+// (merged IPA). For most games the ROM IS the data file, so this is
+// bundledDataFilePath; EarthBound differs — its data file is the
+// .ebpak built from the ROM, and the bundled ROM is earthbound.sfc.
+// Never present in the CI-built app-only IPA.
+- (nullable NSString *)bundledRomPath;
+
+// Full path of the bundled EarthBound save in the .app, when the app
+// ships one (merged IPA) — the player's own save, copied into
+// Documents/earthbound/ on first launch only when no save exists
+// yet. Nil for every other game.
+- (nullable NSString *)bundledSavePath;
+
 @end
 
 @interface ZELDAGameRegistry : NSObject

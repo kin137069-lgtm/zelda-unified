@@ -15,10 +15,24 @@
 #pragma once
 
 #include <stdint.h>
+#include <string.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+// Racing games (GT Advance 2 now; GT Advance 3 and Colin McRae Rally
+// 2.0 inherit this layout when they land): a fixed 4-arrow pad at the
+// bottom-left plus pedal-style buttons, instead of the floating
+// compass stick and the bubble buttons. Keyed by game id so a new
+// racing game gets the layout just by naming its id here — the
+// overlay reads it, and the registry's future racing entries will
+// too. The Zelda/EarthBound games keep the compass stick.
+static inline int ZELDAIsRacingGame(const char *gameId) {
+    return gameId != NULL && (strcmp(gameId, "gt2") == 0 ||
+                              strcmp(gameId, "gt3") == 0 ||
+                              strcmp(gameId, "cmr2") == 0);
+}
 
 static const uint32_t ZELDAInputUp     = 0x0010;
 static const uint32_t ZELDAInputDown   = 0x0020;

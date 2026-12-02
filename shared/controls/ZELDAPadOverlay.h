@@ -17,6 +17,15 @@
 // at its saved/default spot. Diagonal input is 8-way; the D-pad writes
 // the engine's direction bits directly.
 //
+// RACING games (ZELDAIsRacingGame in ZELDAPadInput.h — GT Advance 2
+// now, GT3 + Colin McRae when they land) replace both: a FIXED
+// 4-arrow D-pad at the bottom-left (left/right steer, up/down also
+// drive the pedals — up = Up + A accelerate, down = Down + B brake,
+// OR'd with the pedals) and pedal/paddle buttons (tall green gas and
+// red brake pedals on the right, L/R shift paddles at the top), no
+// compass thumb, no fast-forward button. The Zelda/EarthBound games
+// keep the compass stick and the bubbles.
+//
 // The host reads inputMask once per frame (CADisplayLink) and hands it
 // to the running engine. The overlay never talks to an engine itself.
 //

@@ -47,6 +47,18 @@
     return [[NSBundle mainBundle] pathForResource:name ofType:ext];
 }
 
+- (nullable NSString *)bundledRomPath {
+    if ([self.gameId isEqualToString:@"earthbound"])
+        return [[NSBundle mainBundle] pathForResource:@"earthbound" ofType:@"sfc"];
+    return [self bundledDataFilePath];
+}
+
+- (nullable NSString *)bundledSavePath {
+    if ([self.gameId isEqualToString:@"earthbound"])
+        return [[NSBundle mainBundle] pathForResource:@"earthbound" ofType:@"srm"];
+    return nil;
+}
+
 - (nullable NSString *)dataFilePath {
     // Imported file always wins; the bundled copy is the fallback for
     // the merged IPA, used only when nothing was imported yet.
@@ -76,17 +88,28 @@
     // BA322865, SHA1 11333adb…d26) before it ever starts.
     if ([self.gameId isEqualToString:@"zelda2"])
         return zelda2_validate_rom(path.UTF8String) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
-    // Minish Cap: the ROM must SHA-1 to the USA dump, and the
-    // extracted cache (written by the import screen) must be there —
-    // the engine loads the cache, not the ROM, at start.
-    if ([self.gameId isEqualToString:@"tmc"]) {
-        NSString *cache = [[self dataDirectory] stringByAppendingPathComponent:@"gamedata.bin"];
-        BOOL cacheReady = [[NSFileManager defaultManager] fileExistsAtPath:cache];
-        return (cacheReady && tmc_validate_rom(path.UTF8String, NULL, 0))
+    // Minish Cap: the ROM must SHA-1 to the USA dump. The extracted
+    // cache (gamedata.bin) is NOT required for Ready: tmc_start
+    // re-extracts a missing or stale cache from the ROM
+    // synchronously, and the launch-time bundled-data prep
+    // (ZELDABundledData) extracts it in the background on first
+    // launch, so the first Play is normally instant. A bundled ROM
+    // therefore reads Ready with no import step.
+    if ([self.gameId isEqualToString:@"tmc"])
+        return (path != nil && tmc_validate_rom(path.UTF8String, NULL, 0))
             ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
+    // EarthBound: the pack (built from the ROM) must validate — or
+    // the bundled ROM must validate, in which case the pack is built
+    // from it at first launch (background prep) or synchronously at
+    // Play. A bundled ROM therefore reads Ready with no import step.
+    if ([self.gameId isEqualToString:@"earthbound"]) {
+        if (path != nil && earthbound_validate_pack(path.UTF8String))
+            return ZELDAGameStatusReady;
+        NSString *rom = [self bundledRomPath];
+        if (rom != nil && earthbound_validate_rom(rom.UTF8String))
+            return ZELDAGameStatusReady;
+        return ZELDAGameStatusNeedsFile;
     }
-    if ([self.gameId isEqualToString:@"earthbound"])
-        return earthbound_validate_pack(path.UTF8String) ? ZELDAGameStatusReady : ZELDAGameStatusNeedsFile;
     // The Zelda 1 engine hash-gates the ROM itself (PRG0 only: PRG
     // CRC32 3fe272fb, PRG SHA-1 a12d74c7…bcf6) before it ever starts.
     if ([self.gameId isEqualToString:@"zelda1"])
