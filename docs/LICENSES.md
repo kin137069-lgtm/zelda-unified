@@ -3,13 +3,15 @@
 This app is for the user's own devices only and must stay private.
 See the per-component notes below.
 
-## Engines (phases 1–2, 5, 7)
+## Engines (phases 1–3, 5, 7)
 
 | Component | Licence | Notes |
 |---|---|---|
 | A Link to the Past — `snesrev/zelda3` @ `45a149d8` | **MIT** (+ bundled Opus BSD-style licence text, see `engines/alttp/LICENSE.txt`) | Permissive; keep the notice. Covers the code, not Nintendo's game data — the ROM and `zelda3_assets.dat` must never be redistributed or committed. Private one-app build, including modification and combining: allowed. |
 | Zelda II — `troyedwardsjr/z2rs` v0.6.0 @ `4c5e344` | **MIT** (see `engines/zelda2/z2rs/LICENSE`) | Permissive; keep the notice. Interpreter hybrid (6502 interpreter + Rust routines via traps), not a standalone reimplementation — the user accepted this as native for the app. Covers the code, not Nintendo's game data — the ROM must never be redistributed or committed. |
-| EarthBound — `TheRunaway5/Phase-Distorter` v0.5 @ `d6b5802` | **MIT** (in-repo `LICENSE`, Copyright 2026 TheRunaway5) | Permissive; keep the notice. Covers the code, not Nintendo's game data — the ROM and `earthbound.ebpak` must never be redistributed or committed. Private one-app build, including modification and combining: allowed. || SDL2 2.30.11 | **zlib** | Permissive; used audio-only. |
+| EarthBound — `TheRunaway5/Phase-Distorter` v0.5 @ `d6b5802` | **MIT** (in-repo `LICENSE`, Copyright 2026 TheRunaway5) | Permissive; keep the notice. Covers the code, not Nintendo's game data — the ROM and `earthbound.ebpak` must never be redistributed or committed. Private one-app build, including modification and combining: allowed. |
+| Link's Awakening — `sp00nznet/LinksAwakening` v0.1.0 @ `58437d3` + `sp00nznet/gb-recompiled` @ `c50ca3c` | **MIT** (see `engines/la/linksawakening/LICENSE` and `engines/la/linksawakening/gbrecomp/LICENSE`) | Permissive; keep the notices. Static recomp + small interpreter fallback, no JIT. Beta: playable through dungeons, completion unverified beyond that. Covers the code, not Nintendo's game data — the ROM and `gen/` must never be redistributed or committed. |
+| SDL2 2.30.11 | **zlib** | Permissive; used audio-only. |
 
 ## Shared controls
 
@@ -25,7 +27,6 @@ on adapted code.
 
 | Component | Licence | Notes |
 |---|---|---|
-| Link's Awakening — `sp00nznet/LinksAwakening` | MIT | Permissive; keep the notice. |
 | The Legend of Zelda — `mstan/LegendOfZeldaNESRecomp` | **PolyForm Noncommercial 1.0.0** | Private personal use is a permitted purpose; no commercial use, no sublicensing. Keep the licence + notices in the build. |
 | The Minish Cap — `999sian/tmc` | **GPL-3.0** | Copyleft. Private personal use is fine; if the app were ever distributed, the combined work must be offered under GPL-3.0 with source. |
 | The Minish Cap — `awkitsune/tmc_macos` | **No licence file** (unlicensed) | Its own code is all-rights-reserved by default; cannot be published/redistributed without sorting this out. |

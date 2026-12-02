@@ -57,6 +57,10 @@
 - (ZELDAGameStatus)status {
     if (!self.engineAvailable)
         return ZELDAGameStatusNotInstalled;
+    // Link's Awakening is compiled into the binary (the ROM bytes are
+    // in gen/rom_rom.c) — installed once the binary lands, no import.
+    if ([self.gameId isEqualToString:@"la"])
+        return ZELDAGameStatusReady;
     NSString *path = [self dataFilePath];
     if (path == nil)
         return ZELDAGameStatusNeedsFile;
@@ -130,8 +134,8 @@
                                        system:@"Game Boy"
                                   systemColor:[UIColor colorWithRed:0.25 green:0.65 blue:0.35 alpha:1.0]
                                  dataFileName:@"linksawakening.gbc"
-                          dataFileDescription:@"Link's Awakening DX (USA, Europe) (Rev 2) (.gbc)"
-                              engineAvailable:NO
+                          dataFileDescription:@"Link's Awakening DX (USA, Europe) (Rev 2) — baked into the app, no import needed"
+                              engineAvailable:YES
                                     buttonSet:ZELDAPadButtonSetNES],
             [[ZELDAGame alloc] initWithGameId:@"tmc"
                                         title:@"The Minish Cap"

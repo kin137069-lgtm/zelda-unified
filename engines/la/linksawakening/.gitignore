@@ -1,0 +1,54 @@
+# Build artifacts
+build/
+build-*/
+*.o
+*.obj
+*.d
+*.a
+*.lib
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Recompiler output, generated locally from your own ROM. Never committed.
+gen/
+build-farm/
+
+# ROM (never commit; supply your own legally obtained copy)
+*.gb
+*.gbc
+
+# Save data, save states, runtime config
+*.sav
+savestate.bin
+bindings.cfg
+*.ini
+
+# Debug / capture output
+*.log
+*.trace
+*.bmp
+*.ppm
+*.png
+!docs/**/*.png
+!screenshots/**/*.png
+!assets/**/*.png
+
+# Editor / IDE / agent state
+.vscode/
+.vs/
+.idea/
+.claude/
+.agent/
+*.swp
+*.swo
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# Setup.cmd's log and the shortcut it makes
+setup.log
+*.lnk
+* (recomp).cmd

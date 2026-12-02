@@ -4,7 +4,10 @@
 # game data is ever in the repo, in CI, or in the artifact. The Minish
 # Cap build fetches pre-generated, ROM-derived build inputs (offsets,
 # converted data, pointer map — no game bytes) from the private data
-# repo before configure; the workflow never sees the ROM.
+# repo before configure, and the Link's Awakening build fetches
+# pre-generated, ROM-derived build inputs (gen/rom.c + gen/rom_rom.c
+# + gen/rom.h — the recompiler's C output, no ROM) from the same repo;
+# the workflow never sees a ROM.
 name: iOS app only
 
 on:
@@ -16,7 +19,9 @@ permissions:
 jobs:
   app-only:
     runs-on: macos-15
-    timeout-minutes: 120
+    # The 105 MB rom.c translation unit takes 5-15 min alone on the
+    # macOS runner; the timeout must allow it.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
       - name: Show the tools
@@ -45,14 +50,14 @@ jobs:
         with:
           toolchain: 1.100.1
           targets: aarch64-apple-ios
-      - name: Check the TMC data secret
+      - name: Check the private data secret
         env:
           GAME_DATA_TOKEN: ${{ secrets.GAME_DATA_TOKEN }}
         run: |
           set -e
           if [ -z "$GAME_DATA_TOKEN" ]; then
             echo "ERROR: GAME_DATA_TOKEN is not set on this repo." >&2
-            echo "The Minish Cap build needs the private data repo (kin137069-lgtm/zelda-unified-data)." >&2
+            echo "The Minish Cap and Link's Awakening builds need the private data repo (kin137069-lgtm/zelda-unified-data)." >&2
             echo "Add it as a repository secret (a fine-grained PAT with read access to that repo), the same way it was done for lm-ios." >&2
             exit 1
           fi
@@ -99,6 +104,31 @@ jobs:
           test -e build/ios/tmc-data/state_map.c
           echo "OK: TMC private data placed ($(du -sh build/ios/tmc-data | cut -f1))"
           rm -rf tmc-data-src
+      - name: Fetch the private LA data repo
+        uses: actions/checkout@v7
+        with:
+          repository: kin137069-lgtm/zelda-unified-data
+          token: ${{ secrets.GAME_DATA_TOKEN }}
+          path: la-data-src
+      - name: Place the LA private data for configure
+        run: |
+          set -e
+          # The data repo holds the recompiler's C output for the DX ROM
+          # (gen/rom.h, gen/rom.c.gz, gen/rom_rom.c) + stamp + README.
+          # It is copied into the build dir (never the source tree);
+          # rom.c is stored gzip-compressed — the raw file is
+          # 105,226,452 B, over GitHub's 100 MiB per-file limit — and
+          # gunzipped here, with its SHA-1 verified after decompression.
+          rm -rf build/ios/la-data
+          mkdir -p build/ios/la-data/gen
+          cp la-data-src/la/gen/rom.h la-data-src/la/gen/rom_rom.c build/ios/la-data/gen/
+          gunzip -c la-data-src/la/gen/rom.c.gz > build/ios/la-data/gen/rom.c
+          test "$(shasum -a 1 build/ios/la-data/gen/rom.c | cut -d' ' -f1)" = "12f89be7f6538b1996e04e7ddb69a7a8980c9685"
+          test "$(stat -f%z build/ios/la-data/gen/rom.c)" = "105226452"
+          test -e build/ios/la-data/gen/rom.h
+          test -e build/ios/la-data/gen/rom_rom.c
+          echo "OK: LA private data placed ($(du -sh build/ios/la-data | cut -f1))"
+          rm -rf la-data-src
       - name: Configure (iOS, Xcode generator)
         run: |
           set -e
@@ -197,6 +227,13 @@ jobs:
             exit 1
           }
           echo "OK: Minish Cap host entry points present"
+          # The Link's Awakening engine must be linked in too (exported
+          # host entry points).
+          nm -arch arm64 -gU "$BIN" | grep -E "la_(start|step|stop|reset)" || {
+            echo "ERROR: LA engine entry points missing from the binary" >&2
+            exit 1
+          }
+          echo "OK: LA engine entry points present"
           # No personal identifiers in the binary.
           if strings "$BIN" | grep -qiE "hamza|benelfahim|kin137069|apple.com.*team|TeamIdentifier"; then
             echo "ERROR: personal identifiers in the binary" >&2
