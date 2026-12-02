@@ -10,7 +10,7 @@ zelda3_assets.dat
 *.dat
 sram.dat
 sram.bak
-saves/
+/saves/
 
 # Build outputs
 build/
