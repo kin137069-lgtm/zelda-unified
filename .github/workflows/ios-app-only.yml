@@ -92,6 +92,9 @@ jobs:
             exit 1
           fi
           echo "OK: no game data in the IPA"
+          # Extract once for the checks below.
+          rm -rf /tmp/zu-check && mkdir -p /tmp/zu-check && unzip -q ZeldaUnified-v0.1.1-app-only.ipa -d /tmp/zu-check
+          APP=$(find /tmp/zu-check/Payload -maxdepth 1 -name "*.app" -type d | head -n 1)
           # The app icon must be compiled in (Assets.car + CFBundleIcons).
           if [ ! -e "$APP/Assets.car" ]; then
             echo "ERROR: Assets.car missing — the app icon was not compiled" >&2
@@ -100,8 +103,6 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleIcons" "$APP/Info.plist" >/dev/null
           echo "OK: app icon compiled in (Assets.car + CFBundleIcons)"
           # Unsigned: no _CodeSignature.
-          rm -rf /tmp/zu-check && mkdir -p /tmp/zu-check && unzip -q ZeldaUnified-v0.1.1-app-only.ipa -d /tmp/zu-check
-          APP=$(find /tmp/zu-check/Payload -maxdepth 1 -name "*.app" -type d | head -n 1)
           if [ -e "$APP/_CodeSignature" ]; then
             echo "ERROR: IPA is signed" >&2
             exit 1
