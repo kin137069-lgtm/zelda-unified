@@ -1,0 +1,61 @@
+name: macOS release
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Native Mac builder (use the alternate pool if one is busy)
+        type: choice
+        default: macos-14
+        options:
+          - macos-15
+          - macos-15-intel
+          - macos-14
+      verify_artifact_run:
+        description: Optional existing build run ID; verify its artifact without rebuilding
+        type: string
+        default: ''
+      verification_runner:
+        description: Optional alternate runner for checking the existing artifact
+        type: string
+        default: ''
+      rebuild_video_tests:
+        description: Recompile the focused graphics tests against the existing SDL runtime
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  universal:
+    if: ${{ inputs.verify_artifact_run == '' }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal application and release ZIP
+        run: bash cpp/tools/build-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: |
+            releases/Phase-Distorter-*-macos-universal.zip
+            build/macos-release/macos-verification.tar.gz
+          if-no-files-found: error
+      - name: Test on the build host
+        run: bash cpp/tools/test-macos-release.sh
+  other_architecture:
+    needs: universal
+    if: ${{ always() && (needs.universal.result == 'success' || inputs.verify_artifact_run != '') }}
+    runs-on: ${{ inputs.verification_runner || (inputs.runner == 'macos-15-intel' && 'macos-14' || 'macos-15-intel') }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.verify_artifact_run || github.run_id }}
+      - name: Test the same application on the other CPU architecture
+        env:
+          EB_MACOS_REBUILD_VIDEO_TESTS: ${{ inputs.rebuild_video_tests && '1' || '0' }}
+        run: bash cpp/tools/test-macos-release.sh

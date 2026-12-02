@@ -3,13 +3,13 @@
 This app is for the user's own devices only and must stay private.
 See the per-component notes below.
 
-## Engines (phases 1–2)
+## Engines (phases 1–2, 5, 7)
 
 | Component | Licence | Notes |
 |---|---|---|
 | A Link to the Past — `snesrev/zelda3` @ `45a149d8` | **MIT** (+ bundled Opus BSD-style licence text, see `engines/alttp/LICENSE.txt`) | Permissive; keep the notice. Covers the code, not Nintendo's game data — the ROM and `zelda3_assets.dat` must never be redistributed or committed. Private one-app build, including modification and combining: allowed. |
 | Zelda II — `troyedwardsjr/z2rs` v0.6.0 @ `4c5e344` | **MIT** (see `engines/zelda2/z2rs/LICENSE`) | Permissive; keep the notice. Interpreter hybrid (6502 interpreter + Rust routines via traps), not a standalone reimplementation — the user accepted this as native for the app. Covers the code, not Nintendo's game data — the ROM must never be redistributed or committed. |
-| SDL2 2.30.11 | **zlib** | Permissive; used audio-only. |
+| EarthBound — `TheRunaway5/Phase-Distorter` v0.5 @ `d6b5802` | **MIT** (in-repo `LICENSE`, Copyright 2026 TheRunaway5) | Permissive; keep the notice. Covers the code, not Nintendo's game data — the ROM and `earthbound.ebpak` must never be redistributed or committed. Private one-app build, including modification and combining: allowed. || SDL2 2.30.11 | **zlib** | Permissive; used audio-only. |
 
 ## Shared controls
 

@@ -49,9 +49,10 @@
 // are each game's standard controls (B is the sword in every sword
 // game; A is the item button in Zelda 1 and Link's Awakening) and are
 // marked to be re-verified against the engine when that game's phase
-// lands — today only ALTTP ever reaches the overlay. EarthBound gets
-// no pictures: it has no sword, and its button roles are not the
-// sword/item shape, so letters stay honest there.
+// lands — EarthBound now reaches the overlay too, with letters only
+// (below). EarthBound gets no pictures: it has no sword, and its
+// button roles are not the sword/item shape, so letters stay honest
+// there.
 
 #import "ZELDAButtonIcon.h"
 

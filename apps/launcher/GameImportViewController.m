@@ -5,6 +5,7 @@
 #import "tmc_host.h"
 #import "zelda_alttp_host.h"
 #import "zelda2_host.h"
+#import "earthbound_host.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 // Progress from the C extractor (extracting thread) to the UI: the
@@ -61,8 +62,7 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
     // generated .dat, Zelda II and Minish Cap take the ROM itself
     // (hash-checked). The label height fits the longest text.
     NSString *howText = [self howText];
-    CGFloat howHeight = [self.game.gameId isEqualToString:@"zelda2"] ? 180.0 : 260.0;
-    UILabel *howLabel = [self labelWithText:howText
+    CGFloat howHeight = [self.game.gameId isEqualToString:@"zelda2"] ? 180.0 : 260.0;    UILabel *howLabel = [self labelWithText:howText
                             font:[UIFont systemFontOfSize:15.0]];
     howLabel.frame = CGRectMake(pad, y, w, howHeight);
     [scroll addSubview:howLabel];
@@ -116,6 +116,18 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
 // How to get this game's file: per game, since ALTTP needs a
 // generated .dat and Minish Cap takes the ROM itself.
 - (NSString *)howText {
+    if ([self.game.gameId isEqualToString:@"earthbound"]) {
+        return @"How to get this file (once):\n"
+               "Send your own EarthBound (USA) ROM to this phone "
+               "(Files, AirDrop or Drive) as .sfc — or .smc if it "
+               "has a 512-byte copier header — and choose it below.\n\n"
+               "The app checks the file (SHA-256 a8fe2226…) and "
+               "builds the game file on your phone. Only the "
+               "unmodified USA dump is accepted; any other version "
+               "is rejected. The ROM itself is not kept afterwards — "
+               "only the built game file stays in this app's folder. "
+               "Nothing is uploaded anywhere.";
+    }
     if ([self.game.gameId isEqualToString:@"zelda2"]) {
         return @"How to get this file:\n"
                "Send your own Zelda II (USA) .nes file to this phone "
@@ -176,11 +188,13 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
     } else if ([self.game dataFilePath] != nil) {
         if ([self.game.gameId isEqualToString:@"zelda2"])
             _statusLabel.text = @"The file in place is not the Zelda II (USA) ROM (body CRC BA322865) — choose the right one.";
-        _statusLabel.textColor = [UIColor systemRedColor];
+        else if ([self.game.gameId isEqualToString:@"earthbound"])
+            _statusLabel.text = @"The file in place is not a valid EarthBound game file — import your USA ROM again.";
         else if ([self.game.gameId isEqualToString:@"tmc"])
             _statusLabel.text = @"The ROM is in place but the game data is not extracted yet — choose the file again to extract it.";
         else
             _statusLabel.text = @"The file in place is not a valid zelda3_assets.dat — choose the right one.";
+        _statusLabel.textColor = [UIColor systemRedColor];
     } else {
         _statusLabel.text = @"No game file imported yet.";
         _statusLabel.textColor = UIColor.secondaryLabelColor;
@@ -207,6 +221,29 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
     [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:&error];
     NSString *dest = [dir stringByAppendingPathComponent:self.game.dataFileName];
     // Validate before replacing: a bad file must never clobber a good one.
+    // EarthBound differs from ALTTP: the picked file is the ROM itself,
+    // which the engine checks and converts into the game file — the ROM
+    // is never copied into the folder.
+    if ([self.game.gameId isEqualToString:@"earthbound"]) {
+        if (!earthbound_validate_rom(url.path.UTF8String)) {
+            if (access)
+                [url stopAccessingSecurityScopedResource];
+            [self showError:@"That file is not the EarthBound (USA) ROM. It must be the unmodified USA dump (SHA-256 a8fe2226…) — .sfc, or .smc with a 512-byte copier header."];
+            return;
+        }
+        char errbuf[256] = {0};
+        if (earthbound_import_rom(url.path.UTF8String, dest.UTF8String,
+                                  errbuf, sizeof(errbuf)) != 0) {
+            if (access)
+                [url stopAccessingSecurityScopedResource];
+            [self showError:[NSString stringWithFormat:@"Could not build the game file: %s", errbuf]];
+            return;
+        }
+        if (access)
+            [url stopAccessingSecurityScopedResource];
+        [self refreshStatus];
+        return;
+    }
     BOOL valid = NO;
     NSString *invalidMessage = nil;
     char tmcErr[512] = {0};
