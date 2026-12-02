@@ -63,8 +63,10 @@ navy rim, white pressed wash; X/Y add a dashed white ring). Action
 buttons carry code-drawn picture icons instead of letters
 (ZELDAButtonIcon): ALTTP gets a sword on B, a bomb on Y (the item-use
 button — Y, not A, per the engine code), and II on Start; A keeps its
-letter (context action), as do X/L/R. ALTTP set:
-D-pad + A/B/X/Y + Start/Select + L/R. Layout editor: drag to move,
+letter (context action). ALTTP set (v0.1.3): D-pad + A/B/Y +
+Start/Select only — X/L/R are hidden because they are dead as shipped
+(their only reads are gated on ItemSwitchLR, and the shipped zelda3.ini
+has ItemSwitchLR = 0). Layout editor: drag to move,
 snap-to-grid 0.025, pinch to resize 0.6–1.75×, remove/restore, grid
 background. Layouts, opacity (default 0.45) and size are saved per game.
 

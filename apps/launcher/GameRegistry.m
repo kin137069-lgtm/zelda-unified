@@ -104,7 +104,7 @@
                                  dataFileName:@"zelda3_assets.dat"
                           dataFileDescription:@"zelda3_assets.dat — generated from your USA A Link to the Past (SNES) ROM"
                               engineAvailable:YES
-                                    buttonSet:ZELDAPadButtonSetSNES],
+                                    buttonSet:ZELDAPadButtonSetALTTP],
             [[ZELDAGame alloc] initWithGameId:@"la"
                                         title:@"Link's Awakening"
                                        system:@"Game Boy"

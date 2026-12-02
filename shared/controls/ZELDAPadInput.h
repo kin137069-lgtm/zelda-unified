@@ -43,11 +43,15 @@ static const uint32_t ZELDAInputButtons    = 0x0F0F;
 // just by naming it in the registry (see GameRegistry).
 //   NES: A/B + Start/Select (Zelda 1, Zelda II, Link's Awakening GB)
 //   GBA: A/B + L/R + Start/Select (The Minish Cap)
-//   SNES: A/B/X/Y + L/R + Start/Select (A Link to the Past, EarthBound)
+//   SNES: A/B/X/Y + L/R + Start/Select (EarthBound)
+//   ALTTP: A/B/Y + Start/Select (A Link to the Past — X/L/R are dead
+//     as shipped: their only reads are gated on ItemSwitchLR, and the
+//     shipped zelda3.ini has ItemSwitchLR = 0, so they stay hidden)
 typedef enum {
     ZELDAPadButtonSetNES = 0,
     ZELDAPadButtonSetGBA = 1,
     ZELDAPadButtonSetSNES = 2,
+    ZELDAPadButtonSetALTTP = 3,
 } ZELDAPadButtonSet;
 
 static inline int ZELDAPadButtonSetHasButton(ZELDAPadButtonSet set, uint32_t mask) {
@@ -61,8 +65,9 @@ static inline int ZELDAPadButtonSetHasButton(ZELDAPadButtonSet set, uint32_t mas
         case ZELDAInputR:
             return set == ZELDAPadButtonSetGBA || set == ZELDAPadButtonSetSNES;
         case ZELDAInputX:
-        case ZELDAInputY:
             return set == ZELDAPadButtonSetSNES;
+        case ZELDAInputY:
+            return set == ZELDAPadButtonSetSNES || set == ZELDAPadButtonSetALTTP;
         default:
             return 0;
     }
