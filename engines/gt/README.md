@@ -100,9 +100,11 @@ from the kept ROM + save, back at the title screen.
 
 - 240×160, BGRA8 upload to the shared Metal texture.
 - Audio is MONO at 65,536 Hz (`audio_samples` drain, ~1,098 samples
-  per frame); the host duplicates it to stereo. The rate held 65,536
-  through the whole boot-to-race spike; `gt_step()` logs if it ever
-  changes.
+  per frame); the host duplicates it to stereo. The rate starts at
+  32,768 Hz (boot) and settles at 65,536 Hz once the game's sound
+  engine starts; `gt_step()` logs the change. The host renders at
+  65,536 Hz and the ring's last-sample hold absorbs the early
+  difference (zero-order-hold upsampling, correct pitch).
 - The server's `frame` counter lags by one at boot (it increments at
   scanline wrap while `step` stops at VBlank-start); the host counts
   its own steps and treats the server frame as diagnostic only.

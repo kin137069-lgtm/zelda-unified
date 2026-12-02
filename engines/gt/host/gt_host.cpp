@@ -458,9 +458,11 @@ int gt_step(uint32_t shared_mask, uint8_t* bgra, size_t pitch,
                      static_cast<unsigned long long>(rate));
     } else if (rate != s.audio_rate) {
         std::fprintf(stderr,
-                     "gt: audio rate changed %u -> %llu Hz (rendering keeps "
-                     "the first rate)\n",
-                     s.audio_rate, static_cast<unsigned long long>(rate));
+                     "gt: audio rate changed %u -> %llu Hz (rendering stays "
+                     "at %d Hz; the ring's last-sample hold absorbs the "
+                     "difference)\n",
+                     s.audio_rate, static_cast<unsigned long long>(rate),
+                     GT_AUDIO_SAMPLE_RATE);
         s.audio_rate = static_cast<uint32_t>(rate);
     }
     std::vector<uint8_t> pcm(static_cast<size_t>(count) * 2);

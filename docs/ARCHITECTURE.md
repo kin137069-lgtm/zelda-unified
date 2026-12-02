@@ -305,7 +305,10 @@ ways:
   builds its headless stub (SDL2 is a soft dependency, pinned off
   at configure so a host SDL2 on the build machine can never leak
   into the iOS link). Audio is **mono at 65,536 Hz** — the guest
-  mixer rate — duplicated to stereo by the host, so the host runs a
+  mixer rate once the game's sound engine starts (32,768 Hz during
+  boot; the host renders at 65,536 Hz and the ring's last-sample
+  hold absorbs the early difference) — duplicated to stereo by the
+  host, so the host runs a
   third AVAudioEngine node at 65,536 Hz beside ALTTP's 44.1 kHz and
   EarthBound's 32 kHz nodes (the engine is rebuilt when the rate
   changes).

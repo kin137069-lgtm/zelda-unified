@@ -67,8 +67,12 @@ extern "C" {
 #define GT_FRAME_BYTES_PER_PIXEL 4
 
 // The guest mixer rate for GT Advance 2 (the TCP audio_samples drain
-// reports it; it held 65,536 Hz through the whole boot-to-race spike).
-// The launcher's AVAudioEngine source node runs at this rate.
+// reports it). It starts at 32,768 Hz (boot) and settles at 65,536 Hz
+// once the game's sound engine starts; the host renders at 65,536 Hz
+// and the ring's last-sample hold absorbs the early difference
+// (zero-order-hold upsampling, correct pitch — the ring underruns
+// while the game generates at half rate and pads with the last
+// sample, so each early sample lasts two output samples).
 #define GT_AUDIO_SAMPLE_RATE 65536
 
 // EEPROM save image size (GT Advance 2, EEPROM_V).
