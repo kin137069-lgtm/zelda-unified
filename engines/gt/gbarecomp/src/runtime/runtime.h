@@ -94,7 +94,8 @@ struct RunOptions {
     // upstream selection path is the mods catalog (mod_native_programs),
     // which needs the mods runtime + a package catalog. A first-party
     // second game in the same executable (GT Advance 3, generated with
-    // --output-prefix gt3_) is not a mod: the host sets this to its
+    // --output-prefix gt3_; Colin McRae Rally 2.0, generated with
+    // --output-prefix cmr2_) is not a mod: the host sets this to its
     // program descriptor and run_game() installs it after ROM
     // verification, next to the catalog selection below. Null keeps the
     // stock (unprefixed) program. Must not be combined with a catalog

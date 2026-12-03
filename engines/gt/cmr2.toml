@@ -1,0 +1,1415 @@
+# Colin McRae Rally 2.0 (USA) (En,Fr,De) — gbarecomp per-binary config.
+# ROM verified 2026-12-02: 4,194,304 B, CRC32 a2e19014,
+# SHA-1 c29cb5e9843816369164a6f60486dc920a86bc6b,
+# MD5 6d0aef7b4a8ab01db3c27284df771a81, code ACME, maker 41 (Ubi Soft),
+# header title "MCRAE RALLY2", header checksum valid.
+# Source: archive.org item racing-games-gba-snes-roms, file
+# "Colin McRae Rally 2.0 [Eng, Deu, Fra] [02].gba" (the [01] file is
+# the Europe dump, SHA-1 daaee12c…).
+# NOTE: 4,194,304 B (32 Mbit), NOT 8,388,608 B — the 8 MB figure in the
+# task brief was wrong; corrected against the No-Intro DAT
+# (libretro-database) and the downloaded file.
+# Save: EEPROM (EEPROM_V122 string in ROM) — size to be confirmed by
+# the runtime log during the spike (GT3's EEPROM was 4 Kbit / 512 B).
+# Private spike config — the ROM is never in git/CI.
+
+[program]
+name = "Colin McRae Rally 2.0"
+id = "colin_mcrae_rally_2"
+load_address = 0x08000000
+size = 0x00400000
+entry_pc = 0x08000000
+
+[identity]
+sha1 = "c29cb5e9843816369164a6f60486dc920a86bc6b"
+md5 = "6d0aef7b4a8ab01db3c27284df771a81"
+
+# Self-heal round 1 (2026-12-02): first 60-frame headless run aborted at
+# PC 0x134 ("native BIOS service is missing") after the IRQ path
+# bridged the IWRAM IRQ trampoline + the VBlank service routine.
+# The trampoline is a ROM-backed copy: ROM 0x081D7DE0 -> IWRAM
+# 0x03000000, 3,534 bytes (0xDCE, byte-verified contiguous match).
+# The trampoline returns with bx lr -> 0x138 (BIOS IRQ-return stub,
+# handled by the HLE hook); the 0x134 abort came from the bridged
+# path, not the trampoline's own return. Generating the trampoline
+# natively + the missed service routine is the standard self-heal
+# fix; if the abort persists after regeneration, it is a framework
+# gap (bridge exit to a BIOS PC) to report, not a config issue.
+
+[[code_copy]]
+runtime_start = 0x03000000
+source_start = 0x081D7DE0
+size = 0xDCE
+name = "irq trampoline"
+note = "self-heal round 1: ROM-backed IWRAM IRQ handler, byte-verified"
+
+[[extra_func]]
+addr = 0x03000000
+mode = "arm"
+note = "self-heal round 1: IWRAM IRQ trampoline entry (miss-log, bridged x2)"
+
+[[extra_func]]
+addr = 0x08002C5A
+mode = "thumb"
+note = "self-heal round 1: VBlank service routine part (miss-log, bridged x2)"
+
+# Self-heal round 2 (2026-12-02): round-1 regen fixed the 0x134 abort —
+# 60-frame run EXIT=0, Ubi Soft logo frame verified visually
+# ("Colin McRae Rally 2.0 (c) 2002 UBI SOFT", 7,900 non-black px).
+# One miss remains: the VBlank service routine ENTRY (trampoline
+# table[1] = 0x08002BD9 Thumb); the 0x2C5A seed covered only its tail.
+
+[[extra_func]]
+addr = 0x08002BD8
+mode = "thumb"
+note = "self-heal round 2: VBlank service routine entry (miss-log, bridged x58)"
+
+# Self-heal round 3 (2026-12-02): round-2 regen ran 1,200 frames EXIT=0;
+# title screen verified visually (Focus rally car + "press START",
+# 31,242 non-black px). Two new misses, both inside the copied
+# trampoline range (0x03000000-0x03000DCE, ROM source 0x081D7DE0):
+# 0x03000184 and 0x03000194 (table[6] points at 0x03000194) — IRQ
+# service-dispatch helpers within the copied trampoline.
+
+[[extra_func]]
+addr = 0x03000184
+mode = "arm"
+note = "self-heal round 3: trampoline IRQ service helper (miss-log, bridged x302)"
+
+[[extra_func]]
+addr = 0x03000194
+mode = "arm"
+note = "self-heal round 3: trampoline IRQ service helper, table[6] target (miss-log, bridged x302)"
+
+# Self-heal round 4 (2026-12-02): full-path drive to the Race tab
+# (input15) aborted at PC 0x08 (SWI vector) right after selecting Race;
+# 27 misses from the whole boot->menu->championship path, all reviewed
+# from the ROM bytes: push-prologues, or continuation/jump-table case
+# targets (same treatment as GT3 rounds). Three jump-table candidate
+# groups flagged by the frag (ARM [0x08000AF8,0x08000B10] x1;
+# Thumb [0x08007DB8,0x08007E84] hot x7722/x858;
+# Thumb [0x0800972A,0x0800973E] x1) merged as per-case seeds for now;
+# sized [[jump_table]] entries are the follow-up if coverage stalls.
+# The 0x08 abort is expected to clear once the race-start path is
+# statically covered (bridged SWI from an uncompiled path).
+
+[[extra_func]]
+addr = 0x03000100
+mode = "arm"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x030001E0
+mode = "arm"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x08000980
+mode = "arm"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800098C
+mode = "arm"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x08000AF8
+mode = "arm"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x08000B04
+mode = "arm"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x08000B10
+mode = "arm"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x080048C8
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x08004C5A
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x080051BC
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800551C
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x08007DB8
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x08007DFC
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x08007E40
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x08007E84
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800914A
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x08009564
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800972A
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x08009732
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800973E
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C574
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C8F0
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800CAD0
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D018
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D440
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800DD78
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+[[extra_func]]
+addr = 0x0800E024
+mode = "thumb"
+note = "self-heal round 4: full-path drive miss-log"
+
+# Self-heal round 5 (2026-12-02): live-race drive (input18, gas+left
+# through the first left-hander, 16,000 frames, speed 94 gear 5 on the
+# road). 101 misses: ~70 IWRAM trampoline interior points (0x03000124
+# VCOUNT helper; 0x030002B4..0x03000D88 = unrolled-iteration entries of
+# one bulk-copy loop inside the copied trampoline, 0x2C spacing —
+# continuation targets, same treatment as GT3 rounds) + ROM race-path
+# functions (0x08000934..74 memset-loop interior, 0x08007D0A,
+# 0x0800857A, 0x0800C546..0x0800D814 cluster, 0x0801A418). All reviewed
+# from the ROM bytes. The 65 failed heals in the input18 run are
+# expected to clear once these are statically generated.
+
+[[extra_func]]
+addr = 0x03000124
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030002B4
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030002E0
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0300030C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000338
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000364
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000390
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030003BC
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030003E8
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000414
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000440
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0300046C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000498
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030004C4
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030004F0
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0300051C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000548
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000574
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030005A0
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030005CC
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030005F8
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000624
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000650
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0300067C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030006A8
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030006D4
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000700
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0300072C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000758
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000784
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030007B0
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030007DC
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000808
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000834
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000860
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0300088C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030008B8
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030008E4
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000910
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0300093C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000968
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000994
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030009C0
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x030009EC
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000A18
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000A44
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000A70
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000A9C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000AC8
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000AF4
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000B20
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000B4C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000B78
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000BA4
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000BD0
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000BFC
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000C28
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000C54
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000C80
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000CAC
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000CD8
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000D04
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000D30
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000D5C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x03000D88
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x08000934
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x08000940
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800094C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800095C
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x08000968
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x08000974
+mode = "arm"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x08007D0A
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800857A
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C546
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C650
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C66E
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C692
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C6AC
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C6B6
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C6C0
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C6D4
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C6DE
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C740
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C744
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C75E
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C768
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C784
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C78E
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C798
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C7B0
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C7BC
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C7C6
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C7D2
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800CDC4
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800CF90
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D1FE
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D814
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D8DE
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800DA4C
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0800DC16
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+[[extra_func]]
+addr = 0x0801A418
+mode = "thumb"
+note = "self-heal round 5: live-race drive miss-log"
+
+# Self-heal round 6 (2026-12-02): COLD-cache re-run of the live-race
+# drive (input18) — the warm-cache runs hid the true gap (1 miss / 0
+# misses with a warm self-heal cache). Cold: 119 misses, 13.2M
+# interpreted instructions. All are Thumb jump-table case targets /
+# race-path functions in 0x08003E8C..0x08009D20 and
+# 0x0800C4E4..0x0801BC6C (per-frame physics/render/state-machine code).
+# Merged as per-case seeds (GT3 treatment); sized [[jump_table]]
+# entries remain the follow-up if coverage stalls.
+
+[[extra_func]]
+addr = 0x08003E8C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08003EAC
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08003FAC
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800400A
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800401C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004048
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800488C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004B88
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004BC4
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004BDC
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004BEC
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004C18
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004C3C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004C64
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004C6C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004CB2
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004CD8
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004D14
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004D1E
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004D38
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004D56
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004D60
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004D62
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004EE0
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004F22
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004F44
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004F6C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004F76
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004F88
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004FA6
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004FB0
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004FB2
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08004FC0
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08005020
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x080057D0
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800582C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08005836
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800585E
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800586A
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08005892
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x080058AE
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08005920
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08005B08
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08005B56
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08005BF0
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08005C6A
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007C24
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007C58
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007C68
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007C8E
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007CA0
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007CAC
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007D30
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007D64
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007D74
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007DA8
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007EC8
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007F00
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007F14
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007F9C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08007FDA
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008048
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008084
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008088
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008850
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008860
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800887C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x080088AA
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x080088B4
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x080088C8
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008C60
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008C80
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008CB0
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008CD0
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008D04
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008D0E
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008D20
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008DF4
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008E06
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008E74
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008EA6
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008EAC
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08009184
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x080091D0
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800920A
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800923C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800926E
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x080092F4
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800933C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800934C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08009358
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08009364
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800936E
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08009464
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08009684
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x080096EC
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x080096F6
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08009CCC
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08009D20
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C4E4
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C630
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800C720
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800CBA0
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800CE74
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D110
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D234
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D2B4
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D332
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D678
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D780
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D854
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D8FC
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D950
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D9B8
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800D9E8
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800DC00
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800DDCC
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800DE54
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0801BC6C
+mode = "thumb"
+note = "self-heal round 6: cold-cache race-drive miss-log"
+
+# Self-heal round 7 (2026-12-02): cold-cache re-run after round 6 —
+# 9 misses left (down from 119), 15,549 interpreted instructions.
+
+[[extra_func]]
+addr = 0x08004D70
+mode = "thumb"
+note = "self-heal round 7: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008D90
+mode = "thumb"
+note = "self-heal round 7: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008DBC
+mode = "thumb"
+note = "self-heal round 7: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08008F70
+mode = "thumb"
+note = "self-heal round 7: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x080090A4
+mode = "thumb"
+note = "self-heal round 7: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x080093D8
+mode = "thumb"
+note = "self-heal round 7: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08009500
+mode = "thumb"
+note = "self-heal round 7: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08009724
+mode = "thumb"
+note = "self-heal round 7: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08009C74
+mode = "thumb"
+note = "self-heal round 7: cold-cache race-drive miss-log"
+
+# Self-heal round 8 (2026-12-02): cold-cache re-run after round 7 —
+# 3 misses left (down from 9), 6,694 interpreted instructions.
+
+[[extra_func]]
+addr = 0x08008D40
+mode = "thumb"
+note = "self-heal round 8: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x0800960C
+mode = "thumb"
+note = "self-heal round 8: cold-cache race-drive miss-log"
+
+[[extra_func]]
+addr = 0x08009D08
+mode = "thumb"
+note = "self-heal round 8: cold-cache race-drive miss-log"

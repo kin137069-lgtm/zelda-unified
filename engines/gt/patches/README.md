@@ -128,7 +128,7 @@ the app — the self-heal path is pinned off on iOS (strict-static +
 beside it is untouched (it compiles on iOS; it just never runs).
 The Linux/macOS `system()` path is unchanged.
 
-## Patch 6 — direct native-program selection (Phase 9, GT Advance 3)
+## Patch 6 — direct native-program selection (Phase 9, GT Advance 3; reused unchanged by Phase 10, Colin McRae Rally 2.0)
 
 Files: `src/runtime/runtime.h`, `src/runtime/runtime.cpp`
 
@@ -163,10 +163,10 @@ field. Verified on Linux (prefixed verification host,
 links both programs, selects GT3, and re-runs the spike's strict-
 static race path (16,000 frames, FULLY_STATIC, 0 misses) and save
 path (19,000 frames, 512-byte EEPROM written and reloaded) — see
-`~/workspace/zelda-unified/phase9-notes.md`. A third program (e.g.
-Colin McRae Rally 2.0, phase 10) reuses this patch unchanged: generate
-with its own `--output-prefix`, add its descriptor to its host's
-`select_native_program`.
+`~/workspace/zelda-unified/phase9-notes.md`. Colin McRae Rally 2.0
+(Phase 10) reuses this patch unchanged: generated with its own
+`--output-prefix cmr2_`, selected by `cmr2_start()` via the same
+field — see `~/workspace/zelda-unified/phase10-notes.md`.
 
 ## Re-vendoring
 
