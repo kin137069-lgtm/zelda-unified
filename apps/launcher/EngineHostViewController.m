@@ -175,7 +175,6 @@ static uint8_t ZELDA1NESPadByte(uint32_t mask) {
         } else if (_isGT3) {
             _frameWidth = GT3_FRAME_WIDTH;
             _frameHeight = GT3_FRAME_HEIGHT;
-        }
         } else if (_isCMR2) {
             _frameWidth = CMR2_FRAME_WIDTH;
             _frameHeight = CMR2_FRAME_HEIGHT;
