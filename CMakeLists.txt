@@ -549,6 +549,8 @@ if(NOT EXISTS ${GT3_DATA_FETCH_DIR}/generated/gt3_recompiled.h
    OR NOT EXISTS ${GT3_DATA_FETCH_DIR}/generated/gt3_dispatch_table.cpp
    OR NOT EXISTS ${GT3_DATA_FETCH_DIR}/CMakeLists.txt)
     message(FATAL_ERROR "Pre-generated GT Advance 3 code not found in ${GT3_DATA_FETCH_DIR}. The workflow fetches it from the private data repo (kin137069-lgtm/zelda-unified-data, gt3/) before configure — check the fetch step and the GAME_DATA_TOKEN secret.")
+endif()
+
 # Colin McRae Rally 2.0: the pre-generated code, generated with
 # --output-prefix cmr2_ (see engines/gt/host/cmr2_host.h and
 # ~/workspace/zelda-unified/phase10-notes.md "The two-program problem").

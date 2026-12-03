@@ -210,6 +210,8 @@
                                   systemColor:[UIColor colorWithRed:0.88 green:0.42 blue:0.10 alpha:1.0]
                                  dataFileName:@"gtadvance3.gba"
                           dataFileDescription:@"GT Advance 3 (USA) (.gba) — SHA-1 f1b9dd89…"
+                              engineAvailable:YES
+                                    buttonSet:ZELDAPadButtonSetGBA],
             [[ZELDAGame alloc] initWithGameId:@"cmr2"
                                         title:@"Colin McRae Rally 2.0"
                                        system:@"GBA"

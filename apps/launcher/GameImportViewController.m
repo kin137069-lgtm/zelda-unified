@@ -183,6 +183,9 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
                "below.\n\n"
                "The app checks the file before accepting it: it must "
                "be the USA dump (SHA-1 f1b9dd89…). Any other version "
+               "is rejected. Nothing is uploaded anywhere; the file "
+               "stays in this app's folder on your phone.";
+    }
     if ([self.game.gameId isEqualToString:@"cmr2"]) {
         return @"How to get this file:\n"
                "Send your own Colin McRae Rally 2.0 (USA) Game Boy "
@@ -318,6 +321,7 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
         invalidMessage = @(gtErr);
     } else if ([self.game.gameId isEqualToString:@"gt3"]) {
         valid = gt3_validate_rom(url.path.UTF8String, gtErr, sizeof(gtErr));
+        invalidMessage = @(gtErr);
     } else if ([self.game.gameId isEqualToString:@"cmr2"]) {
         valid = cmr2_validate_rom(url.path.UTF8String, gtErr, sizeof(gtErr));
         invalidMessage = @(gtErr);
