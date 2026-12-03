@@ -1795,15 +1795,15 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
             rom_sha1.c_str(), args.save_path.c_str());
     }
     // Direct native-program selection (Zelda Unified addition — Patch 6).
-    // A first-party second game in the same executable (GT Advance 3)
-    // sets opts.select_native_program; install it here, after ROM
-    // verification and next to the catalog selection above, so the
-    // machine is constructed against the right dispatch table, RAM
-    // templates and image dependencies. The entry clear at the top of
-    // run_game() guarantees no stale selection leaks in from a previous
-    // game in the same process, and the return-path guard restores the
-    // stock program. A missing/empty dispatch table fails the run
-    // loudly here — a wrong-game silent run must never happen.
+    // A first-party second game in the same executable (GT Advance 3,
+    // Colin McRae Rally 2.0) sets opts.select_native_program; install
+    // it here, after ROM verification and next to the catalog selection
+    // above, so the machine is constructed against the right dispatch
+    // table, RAM templates and image dependencies. The entry clear at
+    // the top of run_game() guarantees no stale selection leaks in from
+    // a previous game in the same process, and the return-path guard
+    // restores the stock program. A missing/empty dispatch table fails
+    // the run loudly here — a wrong-game silent run must never happen.
     if (opts.select_native_program) {
         if (selected_native_program) {
             std::fprintf(stderr,

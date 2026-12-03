@@ -9,6 +9,7 @@
 #import "zelda1_host.h"
 #import "gt_host.h"
 #import "gt3_host.h"
+#import "cmr2_host.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 // Progress from the C extractor (extracting thread) to the UI: the
@@ -182,6 +183,14 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
                "below.\n\n"
                "The app checks the file before accepting it: it must "
                "be the USA dump (SHA-1 f1b9dd89…). Any other version "
+    if ([self.game.gameId isEqualToString:@"cmr2"]) {
+        return @"How to get this file:\n"
+               "Send your own Colin McRae Rally 2.0 (USA) Game Boy "
+               "Advance cartridge dump — the .gba file, 4,194,304 "
+               "bytes — to this phone (Files, AirDrop or Drive) and "
+               "choose it below.\n\n"
+               "The app checks the file before accepting it: it must "
+               "be the USA dump (SHA-1 c29cb5e9…). Any other version "
                "is rejected. Nothing is uploaded anywhere; the file "
                "stays in this app's folder on your phone.";
     }
@@ -234,6 +243,8 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
             _statusLabel.text = @"The file in place is not the GT Advance 2 (USA) ROM (SHA-1 7a7c2a76…) — choose the right one.";
         else if ([self.game.gameId isEqualToString:@"gt3"])
             _statusLabel.text = @"The file in place is not the GT Advance 3 (USA) ROM (SHA-1 f1b9dd89…) — choose the right one.";
+        else if ([self.game.gameId isEqualToString:@"cmr2"])
+            _statusLabel.text = @"The file in place is not the Colin McRae Rally 2.0 (USA) ROM (SHA-1 c29cb5e9…) — choose the right one.";
         else
             _statusLabel.text = @"The file in place is not a valid zelda3_assets.dat — choose the right one.";
         _statusLabel.textColor = [UIColor systemRedColor];
@@ -307,6 +318,8 @@ static void TMCImportProgressTrampoline(void *context, const char *stage, double
         invalidMessage = @(gtErr);
     } else if ([self.game.gameId isEqualToString:@"gt3"]) {
         valid = gt3_validate_rom(url.path.UTF8String, gtErr, sizeof(gtErr));
+    } else if ([self.game.gameId isEqualToString:@"cmr2"]) {
+        valid = cmr2_validate_rom(url.path.UTF8String, gtErr, sizeof(gtErr));
         invalidMessage = @(gtErr);
     }
     if (!valid) {

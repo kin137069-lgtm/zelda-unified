@@ -10,10 +10,15 @@ of time by mstan/gbarecomp and runs as native code.
   (pristine except for the six small patches in `patches/README.md`).
 - `host/gt_host.h`, `host/gt_host.cpp` — the only API the launcher
   calls. Host-stepped over the runtime's TCP debug seam (see below).
+- `host/cmr2_host.h`, `host/cmr2_host.cpp` — the same shape for
+  Colin McRae Rally 2.0 (own session, TCP port 19844, CMR2 SHA-1
+  gate, 512-byte EEPROM save). See "Colin McRae Rally 2.0" below.
 - `gt2.toml` — the spike's per-binary config (self-heal rounds 1–9,
   identity, entry). Provenance only; the app build does not read it —
   the generated code was built from it once, and the runtime falls
   back to the built-in identity in `gt_host.cpp`.
+- `cmr2.toml` — the same for Colin McRae Rally 2.0 (self-heal
+  rounds 1–8, 264 `[[extra_func]]` seeds, identity, entry).
 - `patches/README.md` — vendor scope, the six patches with reasons,
   and the verification evidence.
 
@@ -179,6 +184,66 @@ CLASS → GARAGE → RACE → live 3D race → RESULTS PASSED) with
 `FULLY_STATIC`, 0 misses, on both the 16,000-frame race path and the
 19,000-frame save path. Ship as a beta: no full playthrough (only
 Beginner's Class, first race, Straight course verified).
+
+## Colin McRae Rally 2.0 — third program in the same executable
+
+Colin McRae Rally 2.0 (GBA, 2002) joins on branch `phase-10-cmr2`,
+sharing the framework, the TCP seam, the driving layout and the
+lifecycle above — but it is a THIRD generated native program in the
+same executable, and that changes three things (same pattern as GT
+Advance 3, Phase 9):
+
+- **Prefixed generation.** GT2's and CMR2's generated code define the
+  same symbols unprefixed (`kDispatchTable`, `kDispatchTableLen`,
+  `gf_*` — 838 colliding symbols, verified with `nm`), so CMR2 is
+  generated with `--output-prefix cmr2_` (symbols `cmr2_gf_*`,
+  `cmr2_kDispatchTable`, descriptor `cmr2_kNativeProgram`). The
+  prefixed output does NOT auto-register (no `RegisterNativeRam` /
+  `RegisterImageDependencies` static initializers — those only emit
+  for the unprefixed table symbol). GT2 stays the stock program.
+  Regeneration was verified byte-equivalent to the final spike
+  generation modulo the prefix: same 5,022 functions, same 281 RAM
+  templates, same dispatch-table length (51,589).
+- **Direct program selection (Patch 6).** `cmr2_start()` hands
+  `&cmr2_kNativeProgram` to `run_game()` via
+  `RunOptions::select_native_program`; the runtime installs it after
+  ROM verification and resets to the stock program on return. See
+  `patches/README.md`. The host API is `cmr2_*`
+  (`host/cmr2_host.h`, `host/cmr2_host.cpp` — own session, TCP port
+  19844, CMR2 SHA-1 gate, 512-byte EEPROM save).
+- **The symbol map is published but not built in.**
+  `cmr2_symbol_map.cpp` ships in the private data repo (`cmr2/`) for
+  offline PC → name resolution, but it is NOT compiled into the app:
+  its table registers into the runtime's single global cart map
+  (last-wins), so linking it would make GT Advance 2's debug PCs
+  resolve against CMR2 names. GT Advance 2 keeps its correct map;
+  CMR2 degrades to raw PCs (documented framework behaviour). Full
+  findings + exact plan:
+  `~/workspace/zelda-unified/phase10-notes.md` (kept out of this repo).
+
+**The `step` trap (found 2026-12-02 on GT Advance 3, fixed in the
+CMR2 host from the start):** `cmr2_step` sends `"run_frames"` with
+`n=1`, NOT `"step"` — the TCP server's `"step"` handler
+(`tcp_debug_server.cpp`) calls `ctx.step()` once and NEVER reads the
+`"keyinput"` field, so keys sent with `"step"` are silently dropped
+and the game reads KEYINPUT=0x03FF (nothing pressed) forever. The
+`"run_frames"` handler writes KEYINPUT via `set_keyinput` first,
+then steps. Any future TCP seam work must be verified by a check
+that requires input to land — non-black pixels and changing hashes
+do not prove it. (GT2's host had the same trap; fixed by the Phase 9 branch, now on main.)
+
+CMR2 facts that differ from GT2: the save is EEPROM 4 Kbit (512 B,
+`Documents/cmr2/cmr2.sav`) — and the save round-trip is NOT yet
+proven (the game writes EEPROM only when a stage is finished, and
+no spike drive finished the 6 km Finland stage — blind driving, not
+a recomp bug; same open item as GT2, provable on-device by a human
+driver). Controls are the same shared driving layout, but CMR2's
+L/R are change view / handbrake — there is NO gear shifting (the
+shared layout's L/R shift paddles do not apply); Select pauses,
+Start starts the race. Audio renders at 65,536 Hz like GT2. The
+race-scene sky renders blue in the recomp vs orange sunset in the
+mGBA oracle — visual only; game logic, physics, timer and speed
+all match mGBA.
 
 ## License
 
