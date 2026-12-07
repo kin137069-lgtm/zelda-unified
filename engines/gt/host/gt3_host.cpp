@@ -425,8 +425,31 @@ int gt3_step(uint32_t shared_mask, uint8_t* bgra, size_t pitch,
         std::snprintf(cmd, sizeof(cmd),
                       "{\"cmd\":\"run_frames\",\"n\":1,\"keyinput\":%u}",
                       static_cast<unsigned>(keyinput));
-        if (!tcp_cmd(s, cmd, &reply) || !json_ok(reply))
-            return fail("Lost connection to the game thread (run_frames).");
+        if (!tcp_cmd(s, cmd, &reply) || !json_ok(reply)) {
+            // DIAGNOSTIC (v0.1.10): the server stays alive after a failed
+            // step ("Don't auto-quit"), so ask it what just happened
+            // before giving up. Either query may itself fail if the
+            // socket is truly dead -- that outcome is informative too.
+            std::string status = "unreachable";
+            std::string misses = "unreachable";
+            std::string diag;
+            if (tcp_cmd(s, "{\"cmd\":\"run_status\"}", &diag) && json_ok(diag))
+                status = diag;
+            if (tcp_cmd(s, "{\"cmd\":\"misses\"}", &diag) && json_ok(diag))
+                misses = diag;
+            if (status.size() > 300) status.resize(300);
+            if (misses.size() > 400) misses.resize(400);
+            char diag_msg[1100];
+            std::snprintf(diag_msg, sizeof(diag_msg),
+                          "Lost connection to the game thread (run_frames). "
+                          "frames=%llu server_done=%d server_rc=%d "
+                          "status=%s misses=%s",
+                          (unsigned long long)s.frames_stepped,
+                          s.server_done.load() ? 1 : 0,
+                          s.server_rc.load(),
+                          status.c_str(), misses.c_str());
+            return fail(diag_msg);
+        }
     }
     uint64_t server_frame = 0;
     if (json_u64(reply, "frame", &server_frame)) {
